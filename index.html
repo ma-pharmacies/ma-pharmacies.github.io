@@ -149,6 +149,8 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
       <div class="bar" style="margin-top:10px"><button class="btn" id="uSave" disabled>حفظ وتحديث الطلب</button><span class="msg" id="uMsg"></span></div>
       <div class="prog" id="uProg" hidden><i></i></div>
     </div>
+    <div class="card" id="uListCard"><h2>الشيتات اللي اترفعت</h2><p>لو شيت اترفع غلط، امسحه من هنا. الرصيد بيرجع زي ما كان قبله (محسوب من ملف المخزون والشيتات الباقية).</p>
+      <div class="scroll"><table id="uList"></table></div><span class="msg" id="uListMsg"></span></div>
   </section>
 
   <section data-v="setup" hidden>
@@ -436,6 +438,20 @@ function renderFix(){if(!B)return;const dl=$('fxList');if(dl.childElementCount!=
   const L=(B.fix||[]);$('fxTbl').innerHTML='<thead><tr><th>الصنف</th><th class="n">الرصيد المطلوب (يدوي)</th><th class="n">بالمعادلة</th><th></th></tr></thead><tbody>'+(L.map(([c,n])=>{const it=ITEMS.get(c);const R0=rules();const eq=it?(it.T!=null?it.T:target(it,R0,stats(lastDate())).t):'';return`<tr><td class="nm">${esc(it?.name||'')} <small style="color:var(--mut)">${esc(c)}</small></td><td class="n q">${nf0.format(n)}</td><td class="n">${eq===''?'':nf0.format(eq)}</td><td><button class="btn sec" data-fxdel="${esc(c)}" style="height:32px">شيل</button></td></tr>`;}).join('')||'<tr><td colspan="4" class="empty">مفيش أرقام يدوية</td></tr>')+'</tbody>';
   $('fxTbl').querySelectorAll('[data-fxdel]').forEach(b=>b.onclick=()=>saveFix((B.fix||[]).filter(x=>String(x[0])!==b.dataset.fxdel)));}
 async function saveFix(L){try{await brRef(B.id).update({fix:L});B.fix=L;FIX=new Map(L.map(x=>[x[0],+x[1]]));$('fxMsg').className='msg ok';$('fxMsg').textContent='اتحفظ';render();}catch(e){$('fxMsg').className='msg err';$('fxMsg').textContent=e.message||e.code;}}
+let DELARM=null;
+function renderUpList(){const card=$('uListCard');card.hidden=!FULL;if(!FULL||!B)return;const L=DAYS.filter(d=>!d.h).sort((a,b)=>b.date.localeCompare(a.date)||a.dept.localeCompare(b.dept));
+  $('uList').innerHTML='<thead><tr><th>التاريخ</th><th>القسم</th><th class="n">أصناف اتباعت</th><th class="n">إجمالي البيع</th><th></th></tr></thead><tbody>'+(L.map(d=>{const id=d.date+'_'+d.dept;let n=0;d.m.forEach(v=>n+=v);return`<tr><td>${esc(d.date)}</td><td>${DEPT[d.dept]||'الاتنين'}</td><td class="n">${nf0.format(d.m.size)}</td><td class="n">${nf0.format(n)}</td><td><button class="btn sec" data-del="${esc(id)}" style="height:32px">${DELARM===id?'متأكد؟ اضغط تاني':'امسح'}</button></td></tr>`;}).join('')||'<tr><td colspan="5" class="empty">لسه مفيش شيتات يومية</td></tr>')+'</tbody>';
+  $('uList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;if(DELARM!==id){DELARM=id;renderUpList();return;}DELARM=null;delSheet(id);});}
+async function delSheet(id){const m=$('uListMsg');m.className='msg';m.textContent='جاري المسح…';
+  try{await brRef(B.id).collection('days').doc(id).delete();
+    const rest=DAYS.filter(d=>!d.h&&(d.date+'_'+d.dept)!==id).sort((a,b)=>a.date.localeCompare(b.date));
+    const b0=await withTimeout(brRef(B.id).collection('bal0').get());let note='';
+    if(b0.size){const nb=new Map();b0.docs.forEach(d=>(d.data().rows||[]).forEach(r=>nb.set(r[0],r[1])));rest.forEach(d=>d.bal&&d.bal.forEach((v,c)=>nb.set(c,v)));
+      await writeChunks(brRef(B.id).collection('bal'),[...nb.entries()],{asof:rest.length?rest[rest.length-1].date:(B.refAt||B.setupAt)});}
+    else note=' الرصيد مرجعش لوحده: ارفع ملفات المخزون تاني من «الإعداد والقواعد» علشان يتظبط.';
+    await brRef(B.id).update({lastDay:rest.length?rest[rest.length-1].date:null});
+    await loadBranch(B.id);S.tab='up';showTab();$('uListMsg').className='msg ok';$('uListMsg').textContent='اتمسح.'+note;}
+  catch(e){m.className='msg err';m.textContent=e.message||e.code;}}
 function renderTot(){const R=rules();const D=['med','cos','sup','unk'];const g={};D.concat('all').forEach(k=>g[k]={n:0,v:0,need:0,nv:0,dead:0,dv:0,over:0,ov:0});
   ROWS.forEach(r=>{for(const k of [r.it.dept,'all']){const x=g[k];if(r.bal>0){x.n++;x.v+=r.bal*r.it.cost;}if(r.need>0){x.need++;x.nv+=r.need*(r.it.cost||r.it.price*.73);}if(r.c==='dead'&&r.bal>0){x.dead++;x.dv+=r.bal*r.it.cost;}if(r.extra>0){x.over++;x.ov+=r.extra*r.it.cost;}}});
   $('tP').textContent=B?`${B.name} · المخزون من ${B.setupAt||'—'}${B.lastDay?' وآخر شيت يومي '+B.lastDay:''} · القيم بالتكلفة · سجل المبيعات: ${DIAG.from||'—'} لـ ${DIAG.to||'—'} (أدوية ${DIAG.med||0} يوم، مستحضرات ${DIAG.cos||0} يوم)${DIAG.part?' ⚠️ جزء من السجل لسه بيحمّل، اعمل تحديث للصفحة':''}`:'';
@@ -451,7 +467,7 @@ function remind(){const el=$('remind');const ref=B?(B.refAt||B.setupAt):null;
   el.hidden=false;el.innerHTML=`📦 بدأ شهر جديد: ارفع مخزون ${esc(B.name)} أول الشهر عشان الرقم المرجعي يتحدّث (آخر تحديث ${esc(ref)}). <button class="btn" id="remGo" style="margin-inline-start:8px">روح للإعداد</button>`;
   $('remGo').onclick=()=>{S.tab='setup';showTab();};}
 function render(){compute();remind();
-  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}
+  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}else if(S.tab==='up')renderUpList();
   $('sub').textContent=B?`${B.name} · ${ITEMS.size?nf0.format(ITEMS.size)+' صنف':'لسه متعملش إعداد'}`:'صيدليات محمد وعبدالرحمن';}
 
 /* ---------- reading Pharma Pro sheets ---------- */
@@ -523,6 +539,7 @@ $('sRun').onclick=async()=>{if(!B)return;const btn=$('sRun'),msg=$('sMsg'),pg=$(
     freeze(items,rules(),asof);
     await writeChunks(brRef(B.id).collection('items'),items.map(itemRow),{},f=>bar(.5+f*.3));
     await writeChunks(brRef(B.id).collection('bal'),bal,{asof},f=>bar(.8+f*.2));
+    await writeChunks(brRef(B.id).collection('bal0'),bal,{asof});// stock as uploaded: lets a deleted daily sheet's balances be rolled back
     await brRef(B.id).update({setupAt:asof,refAt:asof,itemsCount:items.length,split,histFrom:B.histFrom||[...(SET.dMed?[SET.dMed.min]:[]),...(SET.dCos?[SET.dCos.min]:[])].sort()[0]||null});
     const c={};items.forEach(i=>c[i.C]=(c[i.C]||0)+1);
     msg.className='msg ok';msg.textContent=`اتحفظ: ${nf0.format(items.length)} صنف (راننج ${c.run||0} · عادي ${c.reg||0} · نادر ${c.rare||0} · راكد ${c.dead||0}). الرقم المرجعي اتثبّت لحد رفع المخزون الجاي.`;
