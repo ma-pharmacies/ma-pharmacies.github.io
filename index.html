@@ -161,8 +161,8 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
       <div class="prog" id="sProg" hidden><i></i></div>
       <div class="note">الخدمات (cash pound، خدمة التوصيل، service، الغيار والجروح) مش بتتحسب. ملف التجهيز فيه 3 شيتات: الأصناف اللي تتطلب (المصفّر الأول)، والراكد، والزيادة اللي تتشال.</div>
     </div>
-    <div class="card" id="usrCard"><h2>المستخدمين</h2><p>ضيف إيميل الموظف هنا، وبعدين هو يفتح اللينك ويدوس "أول مرة؟ اعمل باسورد لإيميلك" ويختار الباسورد بتاعه. اللي مش متضاف هنا مش هيقدر يدخل.</p>
-      <div class="grid2"><label class="f">الاسم<input id="uaName"></label><label class="f">الإيميل<input id="uaEmail" type="email" dir="ltr"></label>
+    <div class="card" id="usrCard"><h2>المستخدمين</h2><p>ضيف اسم مستخدم للموظف (زي: اسلام) أو إيميله، وبعدين هو يفتح اللينك ويدوس "أول مرة؟ اعمل باسورد" ويكتب اسم المستخدم ويختار الباسورد بتاعه. اللي مش متضاف هنا مش هيقدر يدخل.</p>
+      <div class="grid2"><label class="f">الاسم<input id="uaName"></label><label class="f">اسم المستخدم أو الإيميل<input id="uaEmail"></label>
         <label class="f">الصلاحية<select id="uaRole"><option value="buyer">مشتريات (الطلب اليومي ورفع الشيت بس)</option><option value="admin">أدمن (كل حاجة)</option></select></label>
         <label class="f">القسم<select id="uaDept"><option value="med">أدوية</option><option value="cos">مستحضرات</option><option value="all">الاتنين</option></select></label></div>
       <div class="bar" style="margin-top:10px"><button class="btn" id="uaAdd">إضافة</button><span class="msg" id="uaMsg"></span></div>
@@ -183,6 +183,8 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
 (function(){
 const CFG={apiKey:"AIzaSyDwULEPd94Dw-CjHIBSR6LaeP6L46N0YFA",authDomain:"ma-pharmacies.firebaseapp.com",projectId:"ma-pharmacies",storageBucket:"ma-pharmacies.firebasestorage.app",messagingSenderId:"451547831211",appId:"1:451547831211:web:ecd80f2fa276d9da89d0ee"};
 const SUPER='azayed@wellnesspharma.net';
+// a user name without "@" (e.g. اسلام) becomes a fixed internal e-mail, since Firebase signs in by e-mail
+const toEmail=v=>{v=String(v||'').trim().toLowerCase();if(!v)return'';if(v.includes('@'))return v;return'u'+[...v.replace(/\s+/g,'_')].map(c=>c.codePointAt(0).toString(16)).join('-')+'@users.ma-pharmacies.app';};
 firebase.initializeApp(CFG);
 const auth=firebase.auth(),fs=firebase.firestore();
 // Firestore can't hold arrays inside arrays: top-level array fields are stored as JSON text
@@ -202,22 +204,22 @@ const USER={id:async()=>ME?.uid||null,isOwner:async()=>ROLE==='admin',canEdit:as
 const DL={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);}};
 let ready,readyRes;ready=new Promise(r=>readyRes=r);
 window.claude={use:async n=>{await ready;return n==='db'?DB:n==='user'?USER:n==='downloads'?DL:null;}};
-window.FB={auth,fs,DB,USER,SUPER,CFG};
+window.FB={auth,fs,DB,USER,SUPER,CFG,toEmail};
 // ---- login screen ----
 const css=`#lg{position:fixed;inset:0;background:#fff;z-index:50;display:grid;place-items:center;font-family:inherit}#lg .bx{width:min(380px,92vw);border:1px solid #DCEAEA;border-radius:16px;padding:22px}
 #lg h2{margin:0 0 4px;color:#0B7A80;font-size:20px}#lg p{margin:0 0 14px;color:#5B7072;font-size:13.5px}#lg input{width:100%;height:42px;border:1px solid #DCEAEA;border-radius:10px;padding:0 12px;margin-bottom:10px;font:inherit;background:#F1F8F8}
 #lg button{width:100%;height:42px;border:0;border-radius:10px;background:#0B7A80;color:#fff;font:inherit;font-weight:600;cursor:pointer}#lg .ln{background:none;color:#0B7A80;height:auto;margin-top:12px;font-weight:500;font-size:13.5px}#lg .m{min-height:20px;font-size:13.5px;color:#C2412D;margin-bottom:8px}`;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 const lg=document.createElement('div');lg.id='lg';lg.hidden=true;
-lg.innerHTML=`<div class="bx"><h2>مشتريات صيدليات محمد وعبدالرحمن</h2><p id="lgP">ادخل بالإيميل والباسورد</p><input id="lgE" type="email" placeholder="الإيميل" autocomplete="username" dir="ltr"><input id="lgW" type="password" placeholder="الباسورد" autocomplete="current-password" dir="ltr"><div class="m" id="lgM"></div><button id="lgGo">دخول</button><button class="ln" id="lgNew">أول مرة؟ اعمل باسورد لإيميلك</button><button class="ln" id="lgFor">نسيت الباسورد</button></div>`;
+lg.innerHTML=`<div class="bx"><h2>مشتريات صيدليات محمد وعبدالرحمن</h2><p id="lgP">ادخل باسم المستخدم والباسورد</p><input id="lgE" type="email" placeholder="اسم المستخدم أو الإيميل" autocomplete="username"><input id="lgW" type="password" placeholder="الباسورد" autocomplete="current-password" dir="ltr"><div class="m" id="lgM"></div><button id="lgGo">دخول</button><button class="ln" id="lgNew">أول مرة؟ اعمل باسورد</button><button class="ln" id="lgFor">نسيت الباسورد</button></div>`;
 document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(lg));
 let mode='in';
 const msg=t=>{document.getElementById('lgM').textContent=t||'';};
-const AR={'auth/invalid-credential':'الإيميل أو الباسورد غلط','auth/wrong-password':'الباسورد غلط','auth/user-not-found':'الإيميل ده مش متسجل','auth/email-already-in-use':'الإيميل ده ليه باسورد بالفعل، ادخل عادي','auth/weak-password':'الباسورد لازم 6 حروف على الأقل','auth/invalid-email':'الإيميل مش مظبوط','auth/too-many-requests':'محاولات كتير، استنى شوية'};
+const AR={'auth/invalid-credential':'اسم المستخدم أو الباسورد غلط','auth/wrong-password':'الباسورد غلط','auth/user-not-found':'المستخدم ده مش متسجل','auth/email-already-in-use':'المستخدم ده ليه باسورد بالفعل، ادخل عادي','auth/weak-password':'الباسورد لازم 6 حروف على الأقل','auth/invalid-email':'الإيميل مش مظبوط','auth/too-many-requests':'محاولات كتير، استنى شوية'};
 document.addEventListener('click',async e=>{const id=e.target.id;
-  if(id==='lgNew'){mode=mode==='new'?'in':'new';document.getElementById('lgGo').textContent=mode==='new'?'اعمل الباسورد وادخل':'دخول';document.getElementById('lgP').textContent=mode==='new'?'لازم الإيميل يكون متضاف في البرنامج الأول':'ادخل بالإيميل والباسورد';e.target.textContent=mode==='new'?'عندي باسورد، رجوع للدخول':'أول مرة؟ اعمل باسورد لإيميلك';msg('');}
+  if(id==='lgNew'){mode=mode==='new'?'in':'new';document.getElementById('lgGo').textContent=mode==='new'?'اعمل الباسورد وادخل':'دخول';document.getElementById('lgP').textContent=mode==='new'?'لازم اسم المستخدم يكون متضاف في البرنامج الأول':'ادخل باسم المستخدم والباسورد';e.target.textContent=mode==='new'?'عندي باسورد، رجوع للدخول':'أول مرة؟ اعمل باسورد';msg('');}
   if(id==='lgFor'){const em=document.getElementById('lgE').value.trim();if(!em){msg('اكتب الإيميل الأول');return;}try{await auth.sendPasswordResetEmail(em);msg('');document.getElementById('lgP').textContent='اتبعت لينك تغيير الباسورد على الإيميل';}catch(x){msg(AR[x.code]||x.message);}}
-  if(id==='lgGo'){const em=document.getElementById('lgE').value.trim().toLowerCase(),pw=document.getElementById('lgW').value;if(!em||!pw){msg('اكتب الإيميل والباسورد');return;}msg('');
+  if(id==='lgGo'){const em=toEmail(document.getElementById('lgE').value),pw=document.getElementById('lgW').value;if(!em||!pw){msg('اكتب اسم المستخدم والباسورد');return;}msg('');
     try{if(mode==='new')await auth.createUserWithEmailAndPassword(em,pw);else await auth.signInWithEmailAndPassword(em,pw);}catch(x){msg(AR[x.code]||x.message);}}
   if(id==='lgOut'){await auth.signOut();location.reload();}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!lg.hidden)document.getElementById('lgGo').click();});
@@ -225,7 +227,7 @@ auth.onAuthStateChanged(async u=>{if(!u){lg.hidden=false;return;}
   ME=u;const em=(u.email||'').toLowerCase();
   try{const a=await fs.doc('access/'+em).get();ACC=a.exists?a.data():null;}catch(e){ACC=null;}
   ROLE=em===SUPER?'admin':ACC?(ACC.role==='admin'?'admin':'buyer'):null;
-  if(!ROLE){lg.hidden=false;msg('الإيميل ده مش متضاف في البرنامج. كلّم الأدمن.');await auth.signOut();return;}
+  if(!ROLE){lg.hidden=false;msg('المستخدم ده مش متضاف في البرنامج. كلّم الأدمن.');await auth.signOut();return;}
   lg.hidden=true;
   const who=document.getElementById('who');if(who){who.hidden=false;who.querySelector('span').textContent=(ACC?.name||em)+(ROLE==='admin'?' · أدمن':'');}
   if(ROLE==='buyer'&&ACC?.dept&&ACC.dept!=='all'){try{localStorage.setItem('ord-dept',ACC.dept);}catch(e){}}
@@ -551,11 +553,11 @@ $('vXls').onclick=()=>saveXlsx(`زيادة_${B?.name||''}.xlsx`,[['الكود','
 /* ---------- users (Firebase) ---------- */
 let UL=null;
 async function renderUsers(force){if(!FULL)return;if(UL&&!force){drawUsers();return;}try{const q=await db.collection('access').get();UL=q.docs.map(d=>({email:d.id,...d.data()}));}catch(e){UL=[];}drawUsers();}
-function drawUsers(){const R={admin:'أدمن',buyer:'مشتريات'};$('uaTbl').innerHTML='<thead><tr><th>الاسم</th><th>الإيميل</th><th>الصلاحية</th><th>القسم</th><th></th></tr></thead><tbody>'+
-  [{email:FB.SUPER,name:'الأدمن الرئيسي',role:'admin',dept:'all',fixed:1}].concat(UL||[]).map(u=>`<tr><td>${esc(u.name||'')}</td><td dir="ltr" style="text-align:right">${esc(u.email)}</td><td>${R[u.role]||''}</td><td>${u.dept==='all'?'الاتنين':DEPT[u.dept]||''}</td><td>${u.fixed?'':`<button class="btn sec" data-del="${esc(u.email)}" style="height:32px">شيل</button>`}</td></tr>`).join('')+'</tbody>';
+function drawUsers(){const R={admin:'أدمن',buyer:'مشتريات'};$('uaTbl').innerHTML='<thead><tr><th>الاسم</th><th>اسم الدخول</th><th>الصلاحية</th><th>القسم</th><th></th></tr></thead><tbody>'+
+  [{email:FB.SUPER,name:'الأدمن الرئيسي',role:'admin',dept:'all',fixed:1}].concat(UL||[]).map(u=>`<tr><td>${esc(u.name||'')}</td><td>${esc(u.login||u.email)}</td><td>${R[u.role]||''}</td><td>${u.dept==='all'?'الاتنين':DEPT[u.dept]||''}</td><td>${u.fixed?'':`<button class="btn sec" data-del="${esc(u.email)}" style="height:32px">شيل</button>`}</td></tr>`).join('')+'</tbody>';
   $('uaTbl').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{try{await db.doc('access/'+b.dataset.del).delete();await renderUsers(true);}catch(e){$('uaMsg').className='msg err';$('uaMsg').textContent=e.message;}});}
-$('uaAdd').onclick=async()=>{const em=$('uaEmail').value.trim().toLowerCase(),m=$('uaMsg');if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){m.className='msg err';m.textContent='اكتب إيميل صحيح';return;}
-  try{await db.doc('access/'+em).set({name:$('uaName').value.trim(),role:$('uaRole').value,dept:$('uaDept').value,added:today()});m.className='msg ok';m.textContent='اتضاف. ابعتله اللينك يعمل الباسورد بتاعه.';$('uaEmail').value='';$('uaName').value='';await renderUsers(true);}
+$('uaAdd').onclick=async()=>{const raw=$('uaEmail').value.trim(),em=FB.toEmail(raw),m=$('uaMsg');if(!raw||(raw.includes('@')&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))){m.className='msg err';m.textContent='اكتب اسم مستخدم أو إيميل صحيح';return;}
+  try{await db.doc('access/'+em).set({name:$('uaName').value.trim(),login:raw,role:$('uaRole').value,dept:$('uaDept').value,added:today()});m.className='msg ok';m.textContent='اتضاف. ابعتله اللينك واسم المستخدم، وهو يعمل الباسورد بتاعه.';$('uaEmail').value='';$('uaName').value='';await renderUsers(true);}
   catch(e){m.className='msg err';m.textContent=e.message||e.code;}};
 
 /* ---------- tabs, branches, start ---------- */
