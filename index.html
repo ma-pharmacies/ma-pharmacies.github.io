@@ -83,6 +83,7 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
     <button data-t="over">الزيادة</button>
     <button data-t="tot">الإجماليات</button>
     <button data-t="up">رفع الشيت اليومي</button>
+    <button data-t="log">سجل الطلبات</button>
     <button data-t="next">مراجعة الشهر</button>
     <button data-t="setup">الإعداد والقواعد</button>
   </nav>
@@ -124,6 +125,12 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
     <div class="card"><h2>أنواع الأصناف</h2><p>التصنيف من متوسط بيع الصنف في الشهر، والرصيد المطلوب على حسب النوع.</p><div class="scroll"><table id="cTbl"></table></div></div>
   </section>
 
+  <section data-v="log" hidden>
+    <div class="card"><h2>سجل الطلبات</h2><p>كل صنف اتعلّم عليه ✓ في الطلب اليومي: اليوم، والكمية، ومين طلبه.</p>
+      <div class="bar"><input class="srch" id="gQ" placeholder="بحث بالاسم أو الكود" aria-label="بحث"><button class="btn sec" id="gXls">تحميل Excel</button><span class="msg" id="gMsg"></span></div>
+      <div class="scroll"><table id="gTbl"></table></div></div>
+  </section>
+
   <section data-v="next" hidden>
     <div class="kpis" id="nK"></div>
     <div class="card"><h2>مراجعة الشهر: الرقم المرجعي الجاي</h2>
@@ -145,6 +152,10 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
   </section>
 
   <section data-v="setup" hidden>
+    <div class="card"><h2>أرقام يدوية</h2><p>لو عايز صنف معيّن يبقى رصيده المطلوب رقم ثابت بعيد عن المعادلة (مثلاً ميبو = 10)، اكتبه هنا. الرقم ده بيفضل ثابت حتى بعد تحديث أول الشهر لحد ما تشيله.</p>
+      <div class="grid2"><label class="f">الصنف (الكود أو جزء من الاسم)<input id="fxQ" list="fxList"><datalist id="fxList"></datalist></label><label class="f">الرصيد المطلوب<input id="fxN" type="number" min="0" step="1"></label></div>
+      <div class="bar" style="margin-top:10px"><button class="btn" id="fxAdd">حفظ</button><span class="msg" id="fxMsg"></span></div>
+      <div class="scroll" style="margin-top:10px"><table id="fxTbl"></table></div></div>
     <div class="card"><h2>القواعد</h2><p>الرصيد المطلوب لكل صنف = استهلاك عدد الأيام ده حسب نوعه، أو <b>أكبر بيعة</b> لو أكبر منه، لكل الأنواع. أكبر بيعة = أكبر كمية اتباعت من الصنف في بيعة واحدة (فاتورة واحدة في ملف الـ 5 شهور، أو يوم واحد في الشيتات اليومية)، واتكررت 3 مرات على الأقل في آخر 5 شهور، <b>وحصلت مرة على الأقل في آخر شهر</b>. لو محصلتش في آخر شهر، الصنف بيرجع لمعدل استهلاكه، واللي زيادة عنده بيظهر في الزيادة (أو الراكد لو مبقاش بيتباع). الأرقام دي بتتثبّت مع رفع المخزون أول الشهر، ولو غيّرت القواعد بتتحسب تاني على طول.</p>
       <div class="grid2" id="sRules"></div>
       <div class="bar" style="margin-top:10px"><button class="btn" id="sSaveRules">حفظ القواعد</button><span class="msg" id="sRMsg"></span></div>
@@ -200,7 +211,7 @@ function query(q){return{where:(f,o,v)=>query(q.where(f,o,v)),orderBy:(f,d)=>que
 function collRef(c){return Object.assign(query(c),{path:c.path,doc:id=>docRef(id?c.doc(id):c.doc()),add:async d=>docRef(await c.add(enc(d)))});}
 const DB={doc:p=>docRef(fs.doc(p)),collection:p=>collRef(fs.collection(p))};
 let ROLE=null,ME=null,ACC=null;
-const USER={id:async()=>ME?.uid||null,isOwner:async()=>ROLE==='admin',canEdit:async()=>ROLE==='admin',can:async()=>!!ROLE,email:()=>ME?.email||'',role:()=>ROLE,acc:()=>ACC};
+const USER={id:async()=>ME?.uid||null,isOwner:async()=>ROLE==='admin',canEdit:async()=>ROLE==='admin',can:async()=>!!ROLE,email:()=>ME?.email||'',label:()=>ACC?.login||ACC?.name||ME?.email||'',role:()=>ROLE,acc:()=>ACC};
 const DL={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);}};
 let ready,readyRes,readyUid=null;ready=new Promise(r=>readyRes=r);
 window.claude={use:async n=>{await ready;return n==='db'?DB:n==='user'?USER:n==='downloads'?DL:null;}};
@@ -248,7 +259,7 @@ const DEPT={med:'أدوية',cos:'مستحضرات',sup:'مستلزمات',unk:'
 const CLS={run:['راننج','t-run'],reg:['عادي','t-reg'],rare:['نادر','t-rare'],dead:['راكد','t-dead'],new:['جديد','t-new']};
 const CH=1200; // items per stored chunk
 let db=null,user=null,me=null,OWNER=true,FULL=true,LOCK=null;
-let BR=[],B=null,ITEMS=new Map(),BAL=new Map(),DAYS=[],CHK={},CHKY={},unsubChk=null;
+let BR=[],B=null,ITEMS=new Map(),BAL=new Map(),DAYS=[],CHK={},CHKY={},unsubChk=null,MYNAME='';
 const S={tab:'order',dept:(()=>{try{return localStorage.getItem('ord-dept')||'all';}catch(e){return'all';}})(),cls:'all',show:{o:300,d:300,v:300}};
 
 /* ---------- name-based department (until the stock files are split) ---------- */
@@ -266,7 +277,7 @@ function addDays(d,n){const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate
 function dayDiff(a,b){return Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/864e5);}
 const grp=it=>it.dept==='cos'?'cos':'med';
 // one pass over the daily history (the detailed 5-month file + the daily sheets) for the 5 months up to `asof`
-let STC={};
+let STC={},FIX=new Map();
 function stats(asof){const key=asof+'|'+DAYS.length+'|'+(DAYS[0]?.at||0);if(STC.key===key)return STC.v;
   const from=addDays(asof,-WIN),Q=new Map(),K=new Map(),EV=new Map(),first={med:null,cos:null};
   for(const d of DAYS){if(d.date<=from||d.date>asof)continue;(d.dept==='all'?['med','cos']:[d.dept]).forEach(g=>{if(g in first&&(!first[g]||d.date<first[g]))first[g]=d.date;});
@@ -288,11 +299,11 @@ function target(it,R,st){const u=usage(it,st),isNew=it.isNew&&!(u.avg>0);const c
   const big=st&&c!=='dead'?bigSale(it.code,R,st):0;return{c,t:Math.max(t,big),big,bigUsed:big>t,avg:u.avg,sold:u.sold,k:u.k};}
 const lastDate=()=>DAYS[0]?.date||today();
 // the reference (class + target) is fixed for the month at the stock upload; only items added since are live
-function calc(it,R){const f=it.T!=null?{c:it.C,t:it.T,big:it.G||0,bigUsed:(it.G||0)>0&&it.G>=it.T,fixed:1}:target(it,R,stats(lastDate()));const {c,big,bigUsed}=f,tt=f.t;
+function calc(it,R){const fx=FIX.get(it.code);const f=fx!=null?{c:it.C||'reg',t:fx,big:0,bigUsed:false,fixed:1,man:1}:it.T!=null?{c:it.C,t:it.T,big:it.G||0,bigUsed:(it.G||0)>0&&it.G>=it.T,fixed:1}:target(it,R,stats(lastDate()));const {c,big,bigUsed}=f,tt=f.t;
   const bal=BAL.has(it.code)?BAL.get(it.code):0;
   const need=tt>bal?Math.ceil(tt-bal-1e-9):0;
   const keep=Math.max(tt,Math.ceil(it.avg*R.over-1e-9));const extra=c!=='dead'&&bal-keep>=1?Math.floor(bal-keep+1e-9):0;
-  return{c,t:tt,big,bigUsed,fixed:!!f.fixed,bal,need,keep,extra};}
+  return{c,t:tt,big,bigUsed,fixed:!!f.fixed,man:!!f.man,bal,need,keep,extra};}
 
 /* ---------- db helpers ---------- */
 // the sales history is read month by month (last ~6 months), so no single read is too large
@@ -320,7 +331,8 @@ async function loadBranch(id){
   const [ii,bb,dd]=await Promise.all([withTimeout(brRef(id).collection('items').get()),withTimeout(brRef(id).collection('bal').get()),loadDays(id)]);
   ii.docs.forEach(d=>(d.data().rows||[]).forEach(r=>ITEMS.set(r[0],{code:r[0],name:r[1],dept:r[2],avg:r[3]||0,sold:r[4]||0,cost:r[5]||0,price:r[6]||0,isNew:!!r[7],T:r[8]??null,C:r[9]||null,G:r[10]||0})));
   bb.docs.forEach(d=>(d.data().rows||[]).forEach(r=>BAL.set(r[0],r[1])));
-  DAYS=dd.docs.map(d=>{const x=d.data(),rs=x.rows||[];return{date:x.date,dept:x.dept||'all',h:!!x.h,at:x.at||0,m:new Map(rs.map(r=>[r[0],r[1]])),inv:new Map(rs.filter(r=>Array.isArray(r[2])).map(r=>[r[0],r[2]]))};});STC={};
+  DAYS=dd.docs.map(d=>{const x=d.data(),rs=x.rows||[];return{date:x.date,dept:x.dept||'all',h:!!x.h,at:x.at||0,m:new Map(rs.map(r=>[r[0],r[1]])),inv:new Map(rs.filter(r=>Array.isArray(r[2])).map(r=>[r[0],r[2]])),bal:x.b?new Map(x.b.map(r=>[r[0],r[1]])):null};});STC={};
+  FIX=new Map((B.fix||[]).map(x=>[x[0],+x[1]]));
   const dt=B.lastDay||null;
   if(dt){const prev=DAYS.find(d=>d.date<dt)?.date;
     if(prev){const y=await withTimeout(brRef(id).collection('checks').doc(prev).get()).catch(()=>null);CHKY=y&&y.exists?(y.data().c||{}):{};}
@@ -346,7 +358,10 @@ const matchQ=(r,q)=>!q||String(r.it.code).includes(q)||r.it.name.toLowerCase().i
 // the daily order starts per department with that department's first daily sheet after the stock upload
 function started(){const ref=B?.refAt||B?.setupAt||'';const o={};DAYS.forEach(d=>{if(!d.h&&d.date>=ref)(d.dept==='all'?['med','cos']:[d.dept]).forEach(g=>o[g]=1);});return o;}
 const inOrder=(r,st)=>st[grp(r.it)];
-function renderOrder(){
+function yInfo(){const dt=B?.lastDay;if(!dt)return null;const today=DAYS.filter(d=>!d.h&&d.date===dt),pd=DAYS.find(d=>d.date<dt)?.date,prev=DAYS.filter(d=>!d.h&&d.date===pd);
+  const sold=new Map();today.forEach(d=>d.m.forEach((v,c)=>sold.set(c,(sold.get(c)||0)+v)));const pb=new Map();prev.forEach(d=>d.bal&&d.bal.forEach((v,c)=>pb.set(c,v)));return{sold,pb};}
+function yTag(r,k,Y){const y=CHKY[r.it.code];if(!y||k)return'';if(Y&&(Y.sold.get(r.it.code)||0)>0)return'';if(Y&&Y.pb.has(r.it.code)&&r.bal>Y.pb.get(r.it.code))return'';return'<span class="tag t-yest">اتطلب امبارح ولسه موصلش</span>';}
+function renderOrder(){const Y=yInfo();
   const q=$('oQ').value.trim().toLowerCase(),hide=$('oHide').checked;const ST=started();
   let L=ROWS.filter(r=>r.need>0&&inDept(r)&&inOrder(r,ST));
   const done=L.filter(r=>CHK[r.it.code]).length;
@@ -366,22 +381,22 @@ function renderOrder(){
   if(!FULL){$('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th class="n">متوسط بيع الشهر</th><th class="n">الكمية المطلوبة</th><th></th></tr></thead><tbody>`+
     (V.slice(0,sh).map(r=>{const k=CHK[r.it.code],y=CHKY[r.it.code];return`<tr class="${k?'done':''}"><td class="tick"><input type="checkbox" data-code="${esc(r.it.code)}" data-q="${r.need}" ${k?'checked':''} aria-label="اتطلب"></td>
       <td class="nm">${esc(r.it.name)} <small style="color:var(--mut)">${esc(r.it.code)}</small></td><td class="n">${nf1.format(r.it.avg*30.4)}</td><td class="n q">${nf0.format(r.need)}</td>
-      <td>${y&&!k?'<span class="tag t-yest">اتطلب امبارح ✓</span>':''}</td></tr>`;}).join('')||`<tr><td colspan="5" class="empty">${!B?'مفيش فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب'}</td></tr>`)+'</tbody>';
+      <td>${yTag(r,k,Y)}</td></tr>`;}).join('')||`<tr><td colspan="5" class="empty">${!B?'مفيش فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب'}</td></tr>`)+'</tbody>';
     $('oMore').hidden=V.length<=sh;$('oMore').onclick=()=>{S.show.o+=400;render();};$('oTbl').querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>toggle(cb));return;}
   $('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th>القسم</th><th>النوع</th><th class="n">بيع/شهر</th><th class="n">أكبر بيعة</th><th class="n">المطلوب</th><th class="n">الرصيد</th><th class="n">يتطلب</th><th></th></tr></thead><tbody>`+
     (V.slice(0,sh).map(r=>{const k=CHK[r.it.code],y=CHKY[r.it.code];return`<tr class="${k?'done':''}"><td class="tick"><input type="checkbox" data-code="${esc(r.it.code)}" data-q="${r.need}" ${k?'checked':''} aria-label="اتطلب"></td>
       <td class="nm">${esc(r.it.name)} <small style="color:var(--mut)">${esc(r.it.code)}</small></td><td>${DEPT[r.it.dept]||''}</td><td><span class="tag ${CLS[r.c][1]}">${CLS[r.c][0]}</span></td>
       <td class="n">${nf1.format(r.it.avg*30.4)}</td><td class="n">${r.big?nf1.format(r.big):'–'}</td><td class="n">${nf1.format(r.t)}${r.bigUsed?' <span class="tag t-new" title="المطلوب = أكبر بيعة">أكبر بيعة</span>':''}</td><td class="n">${nf1.format(r.bal)}</td><td class="n q">${nf0.format(r.need)}</td>
-      <td>${y&&!k?'<span class="tag t-yest">اتطلب امبارح ✓</span>':''}</td></tr>`;}).join('')||`<tr><td colspan="10" class="empty">${!B?'اختار فرع أو ضيف فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب هنا'}</td></tr>`)+'</tbody>';
+      <td>${yTag(r,k,Y)}${r.man?' <span class="tag t-new">يدوي</span>':''}</td></tr>`;}).join('')||`<tr><td colspan="10" class="empty">${!B?'اختار فرع أو ضيف فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب هنا'}</td></tr>`)+'</tbody>';
   $('oMore').hidden=V.length<=sh;$('oMore').onclick=()=>{S.show.o+=400;render();};
   $('oTbl').querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>toggle(cb));
 }
 let wq=Promise.resolve();
 function toggle(cb){const code=cb.dataset.code,on=cb.checked;if(!B?.lastDay){cb.checked=!on;$('oMsg').className='msg err';$('oMsg').textContent='ارفع شيت يومي الأول';return;}
   const ref=brRef(B.id).collection('checks').doc(B.lastDay);const prevState=CHK[code];
-  if(on)CHK[code]={q:+cb.dataset.q,u:me,t:Date.now()};else delete CHK[code];render();
+  if(on)CHK[code]={q:+cb.dataset.q,u:me,n:MYNAME,t:Date.now()};else delete CHK[code];render();
   wq=wq.then(async()=>{try{const s=await ref.get();if(!s.exists)await ref.set({date:B.lastDay,c:{}});
-      if(on)await ref.update({c:{[code]:{q:+cb.dataset.q,u:me,t:Date.now()}}});
+      if(on)await ref.update({c:{[code]:{q:+cb.dataset.q,u:me,n:MYNAME,t:Date.now()}}});
       else{const cur=Object.assign({},(await ref.get()).data()?.c||{});delete cur[code];await ref.set({date:B.lastDay,c:cur});}
       $('oMsg').textContent='';}
     catch(e){if(prevState)CHK[code]=prevState;else delete CHK[code];render();$('oMsg').className='msg err';$('oMsg').textContent=e.code==='invalid_argument'?'مش مسموح لك تعدّل (صلاحية مشاهدة بس)':'مااتحفظش: '+(e.message||e.code);}});}
@@ -410,6 +425,17 @@ function renderNext(){const q=$('nQ').value.trim().toLowerCase(),all=$('nAll').c
       <td class="n">${nf1.format(r.nx.sold)}</td><td class="n">${nf0.format(r.nx.k)}</td><td class="n">${r.nx.big?nf1.format(r.nx.big):'–'}</td><td class="n">${nf0.format(r.t)}</td>
       <td class="n">${r.nx.t!==r.t?`<b style="color:${r.nx.t>r.t?'var(--green)':'var(--red)'}">${r.nx.t>r.t?'▲':'▼'} ${nf0.format(r.nx.t)}</b>`:nf0.format(r.nx.t)}</td></tr>`).join('')||`<tr><td colspan="8" class="empty">${NX.days?'مفيش أصناف هتتغير':'لسه مفيش شيتات يومية'}</td></tr>`)+'</tbody>';
   $('nMore').hidden=V.length<=sh;$('nMore').onclick=()=>{S.show.n=sh+400;render();};}
+let LOG=null,LOGB=null;
+async function renderLog(){if(!B){$('gTbl').innerHTML='';return;}if(LOGB!==B.id){LOGB=B.id;LOG=null;$('gMsg').textContent='جاري التحميل…';
+    try{const q=await withTimeout(brRef(B.id).collection('checks').get(),30000);LOG=[];q.docs.forEach(d=>{const x=d.data(),c=x.c||{};Object.keys(c).forEach(code=>LOG.push({date:x.date||d.id,code,q:c[code].q,n:c[code].n||'',t:c[code].t||0}));});LOG.sort((a,b)=>b.date.localeCompare(a.date)||b.t-a.t);$('gMsg').textContent='';}
+    catch(e){LOG=[];$('gMsg').className='msg err';$('gMsg').textContent=e.message||e.code;}}
+  const q=$('gQ').value.trim().toLowerCase(),nm=c=>ITEMS.get(c)?.name||ITEMS.get(+c)?.name||'';
+  const V=(LOG||[]).filter(x=>!q||String(x.code).includes(q)||nm(x.code).toLowerCase().includes(q));
+  $('gTbl').innerHTML='<thead><tr><th>اليوم</th><th>الصنف</th><th class="n">الكمية</th><th>طلبه</th><th>الساعة</th></tr></thead><tbody>'+(V.slice(0,1500).map(x=>`<tr><td>${esc(x.date)}</td><td class="nm">${esc(nm(x.code))} <small style="color:var(--mut)">${esc(x.code)}</small></td><td class="n q">${nf0.format(x.q||0)}</td><td>${esc(x.n)}</td><td>${x.t?new Date(x.t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):''}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">لسه مفيش طلبات متعلّم عليها</td></tr>')+'</tbody>';}
+function renderFix(){if(!B)return;const dl=$('fxList');if(dl.childElementCount!==Math.min(ITEMS.size,6000)){dl.innerHTML=[...ITEMS.values()].slice(0,6000).map(i=>`<option value="${esc(i.code)} · ${esc(i.name)}">`).join('');}
+  const L=(B.fix||[]);$('fxTbl').innerHTML='<thead><tr><th>الصنف</th><th class="n">الرصيد المطلوب (يدوي)</th><th class="n">بالمعادلة</th><th></th></tr></thead><tbody>'+(L.map(([c,n])=>{const it=ITEMS.get(c);const R0=rules();const eq=it?(it.T!=null?it.T:target(it,R0,stats(lastDate())).t):'';return`<tr><td class="nm">${esc(it?.name||'')} <small style="color:var(--mut)">${esc(c)}</small></td><td class="n q">${nf0.format(n)}</td><td class="n">${eq===''?'':nf0.format(eq)}</td><td><button class="btn sec" data-fxdel="${esc(c)}" style="height:32px">شيل</button></td></tr>`;}).join('')||'<tr><td colspan="4" class="empty">مفيش أرقام يدوية</td></tr>')+'</tbody>';
+  $('fxTbl').querySelectorAll('[data-fxdel]').forEach(b=>b.onclick=()=>saveFix((B.fix||[]).filter(x=>String(x[0])!==b.dataset.fxdel)));}
+async function saveFix(L){try{await brRef(B.id).update({fix:L});B.fix=L;FIX=new Map(L.map(x=>[x[0],+x[1]]));$('fxMsg').className='msg ok';$('fxMsg').textContent='اتحفظ';render();}catch(e){$('fxMsg').className='msg err';$('fxMsg').textContent=e.message||e.code;}}
 function renderTot(){const R=rules();const D=['med','cos','sup','unk'];const g={};D.concat('all').forEach(k=>g[k]={n:0,v:0,need:0,nv:0,dead:0,dv:0,over:0,ov:0});
   ROWS.forEach(r=>{for(const k of [r.it.dept,'all']){const x=g[k];if(r.bal>0){x.n++;x.v+=r.bal*r.it.cost;}if(r.need>0){x.need++;x.nv+=r.need*(r.it.cost||r.it.price*.73);}if(r.c==='dead'&&r.bal>0){x.dead++;x.dv+=r.bal*r.it.cost;}if(r.extra>0){x.over++;x.ov+=r.extra*r.it.cost;}}});
   $('tP').textContent=B?`${B.name} · المخزون من ${B.setupAt||'—'}${B.lastDay?' وآخر شيت يومي '+B.lastDay:''} · القيم بالتكلفة · سجل المبيعات: ${DIAG.from||'—'} لـ ${DIAG.to||'—'} (أدوية ${DIAG.med||0} يوم، مستحضرات ${DIAG.cos||0} يوم)${DIAG.part?' ⚠️ جزء من السجل لسه بيحمّل، اعمل تحديث للصفحة':''}`:'';
@@ -425,7 +451,7 @@ function remind(){const el=$('remind');const ref=B?(B.refAt||B.setupAt):null;
   el.hidden=false;el.innerHTML=`📦 بدأ شهر جديد: ارفع مخزون ${esc(B.name)} أول الشهر عشان الرقم المرجعي يتحدّث (آخر تحديث ${esc(ref)}). <button class="btn" id="remGo" style="margin-inline-start:8px">روح للإعداد</button>`;
   $('remGo').onclick=()=>{S.tab='setup';showTab();};}
 function render(){compute();remind();
-  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='setup'){renderRules();renderUsers();}
+  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}
   $('sub').textContent=B?`${B.name} · ${ITEMS.size?nf0.format(ITEMS.size)+' صنف':'لسه متعملش إعداد'}`:'صيدليات محمد وعبدالرحمن';}
 
 /* ---------- reading Pharma Pro sheets ---------- */
@@ -519,8 +545,8 @@ $('uFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const msg=$
     $('uPrev').innerHTML=`<div class="note">${nf0.format(UP.m.size)} صنف في الشيت${UP.branch?' · فرع '+esc(UP.branch):''} · ${nf0.format(sold)} اتباع منهم · ${nf0.format(UP.m.size-known)} صنف جديد مش في الإعداد.</div>`;$('uSave').disabled=!B;msg.textContent=$('uDept').value?'':'اختار القسم';}
   catch(err){UP=null;$('uSave').disabled=true;msg.className='msg err';msg.textContent=err.message;}};
 $('uSave').onclick=async()=>{if(!UP||!B)return;const dp=$('uDept').value;if(!dp){$('uMsg').className='msg err';$('uMsg').textContent='اختار القسم الأول (أدوية ولا مستحضرات)';return;}const d=$('uDate').value||today(),btn=$('uSave'),msg=$('uMsg'),pg=$('uProg');btn.disabled=true;pg.hidden=false;msg.className='msg';msg.textContent='جاري الحفظ…';
-  try{const rows=[...UP.m.values()].filter(x=>x.sold!==0).map(x=>[x.code,+x.sold.toFixed(3)]);
-    await brRef(B.id).collection('days').doc(d+'_'+dp).set({date:d,dept:dp,rows,at:Date.now(),u:me});pg.firstElementChild.style.width='30%';
+  try{const rows=[...UP.m.values()].filter(x=>x.sold!==0).map(x=>[x.code,+x.sold.toFixed(3)]);const b=[...UP.m.values()].filter(x=>x.bal!=null).map(x=>[x.code,+x.bal.toFixed(3)]);
+    await brRef(B.id).collection('days').doc(d+'_'+dp).set({date:d,dept:dp,rows,b,at:Date.now(),u:me});pg.firstElementChild.style.width='30%';
     for(const x of UP.m.values()){if(x.bal!=null)BAL.set(x.code,+x.bal.toFixed(3));}
     const newItems=[...UP.m.values()].filter(x=>!ITEMS.has(x.code));
     if(newItems.length){const all=[...ITEMS.values()].map(itemRow).concat(newItems.map(x=>[x.code,x.name,dp,0,0,+((x.price||0)*.73).toFixed(2),x.price||0,1,null,null,0]));
@@ -556,6 +582,10 @@ $('tSnap').onclick=async()=>{const m=$('tSnapM');if(!B||!ROWS.length){m.classNam
   const title='طلبيات '+B.name+' (نسخة للعرض)';const sub=`${B.name} · المخزون من ${B.refAt||B.setupAt||''}${B.lastDay?' · آخر شيت يومي '+B.lastDay:''} · اتعملت ${today()} · للعرض بس`;
   const html=SNAP.replace(/__T__/g,esc(title)).replace('__DATA__',JSON.stringify({sub,rows}).replace(/</g,'\\u003c'));
   try{await dl.save({filename:`طلبيات_${B.name}_${today()}.html`,data:new Blob([html],{type:'text/html'})});m.className='msg ok';m.textContent='اتحمّل: ابعت الملف لأي حد، بيفتح على أي متصفح من غير حساب.';}catch(e){m.className='msg err';m.textContent='التحميل اتلغى';}};
+$('fxAdd').onclick=()=>{const v=$('fxQ').value.trim(),n=+$('fxN').value;const m=$('fxMsg');if(!B||!v){return;}if(!(n>=0)||$('fxN').value===''){m.className='msg err';m.textContent='اكتب الرقم';return;}
+  const key=v.split(' · ')[0].trim();let it=ITEMS.get(key)||ITEMS.get(+key);if(!it){const ql=v.toLowerCase();it=[...ITEMS.values()].find(i=>i.name.toLowerCase().includes(ql));}
+  if(!it){m.className='msg err';m.textContent='الصنف مش موجود';return;}const L=(B.fix||[]).filter(x=>x[0]!==it.code).concat([[it.code,n]]);$('fxQ').value='';$('fxN').value='';saveFix(L).then(()=>{m.textContent='اتحفظ: '+it.name+' = '+n;});};
+$('gXls').onclick=()=>saveXlsx(`سجل_الطلبات_${B?.name||''}.xlsx`,[['اليوم','الكود','الصنف','الكمية','طلبه']].concat((LOG||[]).map(x=>[x.date,x.code,ITEMS.get(x.code)?.name||'',x.q,x.n])));
 $('vXls').onclick=()=>saveXlsx(`زيادة_${B?.name||''}.xlsx`,[['الكود','الصنف','القسم','الرصيد','يفضل','يتشال','القيمة']].concat(ROWS.filter(r=>r.extra>0&&inDept(r)).map(r=>[r.it.code,r.it.name,DEPT[r.it.dept],r.bal,r.keep,r.extra,+(r.extra*r.it.cost).toFixed(2)])));
 
 /* ---------- users (Firebase) ---------- */
@@ -575,8 +605,8 @@ function applyRole(){const keep=['order','up'];document.querySelectorAll('#tabs 
   if(LOCK){S.dept=LOCK;const sel=$('uDept');sel.value=LOCK;sel.disabled=true;[...sel.options].forEach(o=>o.hidden=o.value!==LOCK);}
   if(!FULL&&!keep.includes(S.tab)){S.tab='order';showTab();}}
 function showTab(){if(!FULL&&!['order','up'].includes(S.tab))S.tab='order';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));document.querySelectorAll('main section').forEach(s=>s.hidden=s.dataset.v!==S.tab);render();}
-$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;showTab();});
-['oQ','dQ','vQ','nQ'].forEach(id=>{let t;$(id).oninput=()=>{clearTimeout(t);t=setTimeout(render,200);};});$('oHide').onchange=render;$('nAll').onchange=render;
+$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;if(S.tab==='log')LOGB=null;showTab();});
+['oQ','dQ','vQ','nQ','gQ'].forEach(id=>{let t;$(id).oninput=()=>{clearTimeout(t);t=setTimeout(render,200);};});$('oHide').onchange=render;$('nAll').onchange=render;
 $('brSel').onchange=e=>loadBranch(e.target.value).catch(err=>setStatus('مش قادر أحمّل: '+(err.message||err.code),'err'));
 $('brAdd').onclick=()=>{$('dlg').hidden=false;$('dlgName').value='';$('dlgName').focus();};$('dlgNo').onclick=()=>$('dlg').hidden=true;
 $('dlgOk').onclick=async()=>{const name=$('dlgName').value.trim();if(!name)return;const id=name.normalize('NFKD').replace(/[^\w؀-ۿ]+/g,'_').replace(/[؀-ۿ]/g,c=>'u'+c.charCodeAt(0).toString(16)).slice(0,60)||('b'+Date.now());
@@ -584,6 +614,7 @@ $('dlgOk').onclick=async()=>{const name=$('dlgName').value.trim();if(!name)retur
 (async()=>{db=await claude.use('db');user=await claude.use('user');
   if(!db){setStatus('مش قادر أوصل للبيانات.','err');return;}
   try{me=user?await user.id():null;}catch(e){}
+  try{MYNAME=user&&user.label?user.label():'';}catch(e){}
   try{if(user){OWNER=!!(await user.isOwner());FULL=OWNER||!!(await user.canEdit?.());}else{OWNER=FULL=false;}}catch(e){}
   try{const a=user&&user.acc&&user.acc();if(!FULL&&a&&(a.dept==='med'||a.dept==='cos'))LOCK=a.dept;}catch(e){}
   applyRole();if(FULL)S.dept='all';
