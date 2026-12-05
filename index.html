@@ -335,6 +335,7 @@ async function loadBranch(id){
   bb.docs.forEach(d=>(d.data().rows||[]).forEach(r=>BAL.set(r[0],r[1])));
   DAYS=dd.docs.map(d=>{const x=d.data(),rs=x.rows||[];return{date:x.date,dept:x.dept||'all',h:!!x.h,at:x.at||0,m:new Map(rs.map(r=>[r[0],r[1]])),inv:new Map(rs.filter(r=>Array.isArray(r[2])).map(r=>[r[0],r[2]])),bal:x.b?new Map(x.b.map(r=>[r[0],r[1]])):null};});STC={};
   FIX=new Map((B.fix||[]).map(x=>[x[0],+x[1]]));
+  {const nh=DAYS.filter(d=>!d.h).map(d=>d.date).sort();B.lastDay=nh.length?nh[nh.length-1]:null;}// the latest daily sheet that really exists
   const dt=B.lastDay||null;
   if(dt){const prev=DAYS.find(d=>d.date<dt)?.date;
     if(prev){const y=await withTimeout(brRef(id).collection('checks').doc(prev).get()).catch(()=>null);CHKY=y&&y.exists?(y.data().c||{}):{};}
@@ -445,7 +446,7 @@ function renderUpList(){const card=$('uListCard');card.hidden=!FULL;if(!FULL||!B
 async function delSheet(id){const m=$('uListMsg');m.className='msg';m.textContent='جاري المسح…';
   try{await brRef(B.id).collection('days').doc(id).delete();
     const rest=DAYS.filter(d=>!d.h&&(d.date+'_'+d.dept)!==id).sort((a,b)=>a.date.localeCompare(b.date));
-    const b0=await withTimeout(brRef(B.id).collection('bal0').get());let note='';
+    let b0={size:0,docs:[]};try{b0=await withTimeout(brRef(B.id).collection('bal0').get());}catch(e){}let note='';
     if(b0.size){const nb=new Map();b0.docs.forEach(d=>(d.data().rows||[]).forEach(r=>nb.set(r[0],r[1])));rest.forEach(d=>d.bal&&d.bal.forEach((v,c)=>nb.set(c,v)));
       await writeChunks(brRef(B.id).collection('bal'),[...nb.entries()],{asof:rest.length?rest[rest.length-1].date:(B.refAt||B.setupAt)});}
     else note=' الرصيد مرجعش لوحده: ارفع ملفات المخزون تاني من «الإعداد والقواعد» علشان يتظبط.';
