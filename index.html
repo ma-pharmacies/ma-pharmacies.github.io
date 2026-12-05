@@ -353,14 +353,21 @@ function renderOrder(){
   const byC={};L.forEach(r=>byC[r.c]=(byC[r.c]||0)+1);
   $('oCls').innerHTML=['all','run','reg','rare','new'].filter(k=>k==='all'||byC[k]).map(k=>`<button class="chip ${S.cls===k?'on':''}" data-c="${k}">${k==='all'?'كل الأنواع':CLS[k][0]} (${k==='all'?L.length:byC[k]})</button>`).join('');
   $('oCls').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.cls=b.dataset.c;render();});
+  $('oCls').hidden=!FULL;if(!FULL)S.cls='all';
   if(S.cls!=='all')L=L.filter(r=>r.c===S.cls);
   const V=L.filter(r=>matchQ(r,q)&&(!hide||!CHK[r.it.code]));
   const ord={run:0,reg:1,new:2,rare:3};V.sort((a,b)=>(!!CHK[a.it.code])-(!!CHK[b.it.code])||(a.bal>0)-(b.bal>0)||ord[a.c]-ord[b.c]||b.need*b.it.cost-a.need*a.it.cost);
   const val=L.reduce((s,r)=>s+r.need*(r.it.cost||r.it.price*.73),0);
-  $('oK').innerHTML=`<div class="kpi"><b>${nf0.format(L.length)}</b><span>صنف محتاج يتطلب</span></div><div class="kpi"><b>${nf0.format(L.length-done)}</b><span>لسه متطلبش</span></div><div class="kpi"><b style="color:var(--green)">${nf0.format(done)}</b><span>اتطلب النهارده ✓</span></div><div class="kpi"><b>${nf0.format(val)}</b><span>قيمة الطلب التقريبية (تكلفة)</span></div>`;
+  $('oK').innerHTML=`<div class="kpi"><b>${nf0.format(L.length)}</b><span>صنف محتاج يتطلب</span></div><div class="kpi"><b>${nf0.format(L.length-done)}</b><span>لسه متطلبش</span></div><div class="kpi"><b style="color:var(--green)">${nf0.format(done)}</b><span>اتطلب النهارده ✓</span></div>`+(FULL?`<div class="kpi"><b>${nf0.format(val)}</b><span>قيمة الطلب التقريبية (تكلفة)</span></div>`:'');
   $('oT').textContent=B?`الطلب اليومي · ${B.name}${B.lastDay?' · شيت '+B.lastDay:''}`:'الطلب اليومي';
   $('oP').textContent=!B?'':!ST.med&&!ST.cos?'لسه مفيش شيت يومي اترفع بعد رفع المخزون.':`المطلوب ثابت للشهر (اتحدد ${B.refAt||B.setupAt||''}). الكمية = المطلوب − الرصيد في آخر شيت. علّم ✓ على الصنف لما يتطلب، واللي متعلّمش عليه بيفضل لطلب بكرة.`+(!ST.med?' (الأدوية هتظهر أول ما شيت الأدوية يترفع)':!ST.cos?' (المستحضرات هتظهر أول ما شيت المستحضرات يترفع)':'');
   const sh=S.show.o;
+  // purchasing sees only the item, its average monthly sales and the quantity to order
+  if(!FULL){$('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th class="n">متوسط بيع الشهر</th><th class="n">الكمية المطلوبة</th><th></th></tr></thead><tbody>`+
+    (V.slice(0,sh).map(r=>{const k=CHK[r.it.code],y=CHKY[r.it.code];return`<tr class="${k?'done':''}"><td class="tick"><input type="checkbox" data-code="${esc(r.it.code)}" data-q="${r.need}" ${k?'checked':''} aria-label="اتطلب"></td>
+      <td class="nm">${esc(r.it.name)} <small style="color:var(--mut)">${esc(r.it.code)}</small></td><td class="n">${nf1.format(r.it.avg*30.4)}</td><td class="n q">${nf0.format(r.need)}</td>
+      <td>${y&&!k?'<span class="tag t-yest">اتطلب امبارح ✓</span>':''}</td></tr>`;}).join('')||`<tr><td colspan="5" class="empty">${!B?'مفيش فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب'}</td></tr>`)+'</tbody>';
+    $('oMore').hidden=V.length<=sh;$('oMore').onclick=()=>{S.show.o+=400;render();};$('oTbl').querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>toggle(cb));return;}
   $('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th>القسم</th><th>النوع</th><th class="n">بيع/شهر</th><th class="n">أكبر بيعة</th><th class="n">المطلوب</th><th class="n">الرصيد</th><th class="n">يتطلب</th><th></th></tr></thead><tbody>`+
     (V.slice(0,sh).map(r=>{const k=CHK[r.it.code],y=CHKY[r.it.code];return`<tr class="${k?'done':''}"><td class="tick"><input type="checkbox" data-code="${esc(r.it.code)}" data-q="${r.need}" ${k?'checked':''} aria-label="اتطلب"></td>
       <td class="nm">${esc(r.it.name)} <small style="color:var(--mut)">${esc(r.it.code)}</small></td><td>${DEPT[r.it.dept]||''}</td><td><span class="tag ${CLS[r.c][1]}">${CLS[r.c][0]}</span></td>
@@ -540,7 +547,7 @@ function kitSheets(){const D=r=>DEPT[r.it.dept]||'';const need=ROWS.filter(r=>r.
 async function saveXlsx(name,aoa){const dl=await claude.use('downloads');if(!dl||!window.XLSX){$('oMsg').className='msg err';$('oMsg').textContent='التحميل مش متاح هنا، استخدم نسخ اللستة';return;}
   const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!views']=[{rightToLeft:true}];ws['!cols']=aoa[0].map((_,i)=>({wch:i===1?42:14}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
   const data=XLSX.write(wb,{type:'array',bookType:'xlsx'});try{await dl.save({filename:name,data:new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});}catch(e){}}
-$('oXls').onclick=()=>saveXlsx(`طلب_${B?.name||''}_${B?.lastDay||today()}.xlsx`,[['الكود','الصنف','القسم','النوع','الرصيد','المطلوب','الكمية المطلوبة']].concat(orderRows().map(r=>[r.it.code,r.it.name,DEPT[r.it.dept],CLS[r.c][0],r.bal,r.t,r.need])));
+$('oXls').onclick=()=>saveXlsx(`طلب_${B?.name||''}_${B?.lastDay||today()}.xlsx`,!FULL?[['الكود','الصنف','متوسط بيع الشهر','الكمية المطلوبة']].concat(orderRows().map(r=>[r.it.code,r.it.name,+(r.it.avg*30.4).toFixed(1),r.need])):[['الكود','الصنف','القسم','النوع','الرصيد','المطلوب','الكمية المطلوبة']].concat(orderRows().map(r=>[r.it.code,r.it.name,DEPT[r.it.dept],CLS[r.c][0],r.bal,r.t,r.need])));
 $('dXls').onclick=()=>saveXlsx(`راكد_${B?.name||''}.xlsx`,[['الكود','الصنف','القسم','الرصيد','التكلفة','القيمة']].concat(ROWS.filter(r=>r.c==='dead'&&r.bal>0&&inDept(r)).map(r=>[r.it.code,r.it.name,DEPT[r.it.dept],r.bal,r.it.cost,+(r.bal*r.it.cost).toFixed(2)])));
 $('nXls').onclick=()=>saveXlsx(`مراجعة_الشهر_${B?.name||''}.xlsx`,[['الكود','الصنف','النوع دلوقتي','النوع الجاي','بيع الشهر ده','أيام البيع','أكبر بيعة','المرجعي دلوقتي','المرجعي الجاي']].concat(ROWS.filter(r=>r.nx&&(r.nx.t!==r.t||r.nx.c!==r.c)).map(r=>[r.it.code,r.it.name,CLS[r.c][0],CLS[r.nx.c][0],r.nx.sold,r.nx.k,r.nx.big,r.t,r.nx.t])));
 $('sKit').onclick=async()=>{if(!B||!ROWS.length){$('sMsg').className='msg err';$('sMsg').textContent='اعمل الإعداد الأول';return;}const ok=await saveBook(`تجهيز_${B.name}_${B.refAt||today()}.xlsx`,kitSheets());if(!ok){$('sMsg').className='msg err';$('sMsg').textContent='التحميل مش متاح هنا';}};
