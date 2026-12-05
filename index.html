@@ -202,7 +202,7 @@ const DB={doc:p=>docRef(fs.doc(p)),collection:p=>collRef(fs.collection(p))};
 let ROLE=null,ME=null,ACC=null;
 const USER={id:async()=>ME?.uid||null,isOwner:async()=>ROLE==='admin',canEdit:async()=>ROLE==='admin',can:async()=>!!ROLE,email:()=>ME?.email||'',role:()=>ROLE,acc:()=>ACC};
 const DL={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);}};
-let ready,readyRes;ready=new Promise(r=>readyRes=r);
+let ready,readyRes,readyUid=null;ready=new Promise(r=>readyRes=r);
 window.claude={use:async n=>{await ready;return n==='db'?DB:n==='user'?USER:n==='downloads'?DL:null;}};
 window.FB={auth,fs,DB,USER,SUPER,CFG,toEmail};
 // ---- login screen ----
@@ -223,15 +223,16 @@ document.addEventListener('click',async e=>{const id=e.target.id;
     try{if(mode==='new')await auth.createUserWithEmailAndPassword(em,pw);else await auth.signInWithEmailAndPassword(em,pw);}catch(x){msg(AR[x.code]||x.message);}}
   if(id==='lgOut'){await auth.signOut();location.reload();}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!lg.hidden)document.getElementById('lgGo').click();});
-auth.onAuthStateChanged(async u=>{if(!u){lg.hidden=false;return;}
+auth.onAuthStateChanged(async u=>{if(!u){if(readyUid){location.reload();return;}lg.hidden=false;return;}
+  if(readyUid&&readyUid!==u.uid){location.reload();return;}// another user signed in on an open page: start fresh with their permissions
   ME=u;const em=(u.email||'').toLowerCase();
   try{const a=await fs.doc('access/'+em).get();ACC=a.exists?a.data():null;}catch(e){ACC=null;}
   ROLE=em===SUPER?'admin':ACC?(ACC.role==='admin'?'admin':'buyer'):null;
   if(!ROLE){lg.hidden=false;msg('المستخدم ده مش متضاف في البرنامج. كلّم الأدمن.');await auth.signOut();return;}
   lg.hidden=true;
-  const who=document.getElementById('who');if(who){who.hidden=false;who.querySelector('span').textContent=(ACC?.name||em)+(ROLE==='admin'?' · أدمن':'');}
+  const who=document.getElementById('who');if(who){who.hidden=false;who.querySelector('span').textContent=(ACC?.name||ACC?.login||em)+(ROLE==='admin'?' · أدمن':'');}
   if(ROLE==='buyer'&&ACC?.dept&&ACC.dept!=='all'){try{localStorage.setItem('ord-dept',ACC.dept);}catch(e){}}
-  readyRes();});
+  readyUid=u.uid;readyRes();});
 })();
 
 </script>
