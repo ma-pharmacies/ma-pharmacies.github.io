@@ -247,7 +247,7 @@ const DEF={run:10,reg:7,rare:5,over:14,runMin:10,regMin:1,rareKeep:3,bigN:3,bigR
 const DEPT={med:'أدوية',cos:'مستحضرات',sup:'مستلزمات',unk:'غير محدد'};
 const CLS={run:['راننج','t-run'],reg:['عادي','t-reg'],rare:['نادر','t-rare'],dead:['راكد','t-dead'],new:['جديد','t-new']};
 const CH=1200; // items per stored chunk
-let db=null,user=null,me=null,OWNER=true,FULL=true;
+let db=null,user=null,me=null,OWNER=true,FULL=true,LOCK=null;
 let BR=[],B=null,ITEMS=new Map(),BAL=new Map(),DAYS=[],CHK={},CHKY={},unsubChk=null;
 const S={tab:'order',dept:(()=>{try{return localStorage.getItem('ord-dept')||'all';}catch(e){return'all';}})(),cls:'all',show:{o:300,d:300,v:300}};
 
@@ -338,7 +338,7 @@ function compute(){const R=rules();ROWS=[];const ld=DAYS[0]?.date;const after=DA
   for(const it of ITEMS.values()){const r=calc(it,R);let nx=null;
     if(st){const f=target(Object.assign({},it,{isNew:false}),R,st);nx={t:f.c==='dead'?0:f.t,c:f.c,big:f.big,sold:Mq.get(it.code)||0,k:Mk.get(it.code)||0};}
     ROWS.push(Object.assign(r,{it,nx}));}}
-function deptBar(id,key){const cnt={all:0};ROWS.forEach(r=>{cnt.all++;cnt[r.it.dept]=(cnt[r.it.dept]||0)+1;});
+function deptBar(id,key){if(LOCK){$(id).innerHTML=`<span class="chip on">${DEPT[LOCK]}</span>`;return;}const cnt={all:0};ROWS.forEach(r=>{cnt.all++;cnt[r.it.dept]=(cnt[r.it.dept]||0)+1;});
   $(id).innerHTML=['all','med','cos','sup','unk'].filter(k=>k==='all'||cnt[k]).map(k=>`<button class="chip ${S.dept===k?'on':''}" data-d="${k}">${k==='all'?'كل الأقسام':DEPT[k]}</button>`).join('');
   $(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{S.dept=b.dataset.d;if(!FULL)try{localStorage.setItem('ord-dept',S.dept);}catch(e){}render();});}
 const inDept=r=>S.dept==='all'||r.it.dept===S.dept;
@@ -563,7 +563,10 @@ $('uaAdd').onclick=async()=>{const raw=$('uaEmail').value.trim(),em=FB.toEmail(r
 
 /* ---------- tabs, branches, start ---------- */
 // purchasing sees only the daily upload and the daily order; the owner (and editors) see everything
-function applyRole(){const keep=['order','up'];document.querySelectorAll('#tabs button').forEach(b=>b.hidden=!FULL&&!keep.includes(b.dataset.t));$('brAdd').hidden=!FULL;if(!FULL&&!keep.includes(S.tab)){S.tab='order';showTab();}}
+function applyRole(){const keep=['order','up'];document.querySelectorAll('#tabs button').forEach(b=>b.hidden=!FULL&&!keep.includes(b.dataset.t));$('brAdd').hidden=!FULL;
+  // a purchaser of one department only ever sees and uploads that department
+  if(LOCK){S.dept=LOCK;const sel=$('uDept');sel.value=LOCK;sel.disabled=true;[...sel.options].forEach(o=>o.hidden=o.value!==LOCK);}
+  if(!FULL&&!keep.includes(S.tab)){S.tab='order';showTab();}}
 function showTab(){if(!FULL&&!['order','up'].includes(S.tab))S.tab='order';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));document.querySelectorAll('main section').forEach(s=>s.hidden=s.dataset.v!==S.tab);render();}
 $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;showTab();});
 ['oQ','dQ','vQ','nQ'].forEach(id=>{let t;$(id).oninput=()=>{clearTimeout(t);t=setTimeout(render,200);};});$('oHide').onchange=render;$('nAll').onchange=render;
@@ -575,6 +578,7 @@ $('dlgOk').onclick=async()=>{const name=$('dlgName').value.trim();if(!name)retur
   if(!db){setStatus('مش قادر أوصل للبيانات.','err');return;}
   try{me=user?await user.id():null;}catch(e){}
   try{if(user){OWNER=!!(await user.isOwner());FULL=OWNER||!!(await user.canEdit?.());}else{OWNER=FULL=false;}}catch(e){}
+  try{const a=user&&user.acc&&user.acc();if(!FULL&&a&&(a.dept==='med'||a.dept==='cos'))LOCK=a.dept;}catch(e){}
   applyRole();if(FULL)S.dept='all';
   try{await loadBranches();if(!BR.length){setStatus('ابدأ بإضافة فرع (زرار + فرع فوق)، وبعدها الإعداد الأول.');render();return;}await loadBranch($('brSel').value);}
   catch(e){setStatus('مش قادر أوصل للبيانات: '+(e.message||e.code),'err');}})();
