@@ -302,6 +302,8 @@ function classOf(avg,isNew,R){const m=avg*30.4;if(isNew)return'new';if(m<=0)retu
 function toRare(code,st){if((st.M1.get(code)||0)>0&&(st.M2.get(code)||0)>0)return true;const m1=addDays(st.asof,-30);return(st.EV.get(code)||[]).filter(e=>e[0]>m1).length>=2;}
 function promoted(code,st){const a=st.M1.get(code)||0,b=st.M2.get(code)||0;return(a>=1-1e-9&&b>=1-1e-9)||a>=2-1e-9;}
 function target(it,R,st){const u=usage(it,st),isNew=it.isNew&&!(u.avg>0);let c=classOf(u.avg,isNew,R),t=0,promo=false;
+  // an item never sold (e.g. a code that only appeared with zero stock in a daily sheet) is on request until it starts selling
+  if(c==='new')c='req';
   if(c==='rare'&&u.sold<R.rareMin-1e-9)c='req';// sold too little in the period: ordered only on a customer's request
   // a slow item that sold a full box in each of the last two months, or 2+ boxes in the last month, is treated as regular until a month passes without it
   if((c==='rare'||c==='req')&&st&&promoted(it.code,st)){c='reg';promo=true;}
