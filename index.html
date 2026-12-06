@@ -147,7 +147,7 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
   <section data-v="up" hidden>
     <div class="card"><h2>رفع شيت المبيعات اليومي</h2>
       <p>كل قسم بيرفع شيته لوحده: الأدوية شيت والمستحضرات شيت. نفس تقرير المبيعات من Pharma Pro ليوم واحد: الكود، اسم الصنف، بيع الفرع، رصيد الفرع. الرصيد اللي في الشيت هو اللي بيتعتمد، والطلب بيتحسب منه على طول.</p>
-      <div class="grid2"><label class="f">القسم<select id="uDept"><option value="">اختار…</option><option value="med">أدوية</option><option value="cos">مستحضرات</option></select></label><label class="f">تاريخ الشيت<input type="date" id="uDate"></label></div>
+      <div class="grid2"><label class="f">القسم<select id="uDept"><option value="">اختار…</option><option value="med">أدوية</option><option value="cos">مستحضرات</option><option value="all">أدوية ومستحضرات (شيت واحد)</option></select></label><label class="f">تاريخ الشيت<input type="date" id="uDate"></label></div>
       <div class="file" style="margin-top:10px"><b>شيت المبيعات</b><input type="file" id="uFile" accept=".xlsx,.xls,.csv"></div>
       <div id="uPrev"></div>
       <div class="bar" style="margin-top:10px"><button class="btn" id="uSave" disabled>حفظ وتحديث الطلب</button><span class="msg" id="uMsg"></span></div>
@@ -261,7 +261,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const nf0=new Intl.NumberFormat('en-US',{maximumFractionDigits:0}),nf1=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
 const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 const DEF={run:10,reg:7,rare:5,over:14,runMin:10,regMin:1,rareMin:3,bigN:3,bigRecent:31};
-const DEPT={med:'أدوية',cos:'مستحضرات',sup:'مستلزمات',unk:'غير محدد'};
+const DEPT={med:'أدوية',cos:'مستحضرات',sup:'مستلزمات',unk:'غير محدد',all:'أدوية ومستحضرات'};
 const CLS={run:['راننج','t-run'],reg:['عادي','t-reg'],rare:['نادر','t-rare'],req:['حسب الطلب','t-req'],dead:['راكد','t-dead'],new:['جديد','t-new']};
 const CH=1200; // items per stored chunk
 let db=null,user=null,me=null,OWNER=true,FULL=true,LOCK=null;
@@ -610,7 +610,10 @@ $('uDate').value=today();try{const v=localStorage.getItem('ord-dept');if(v==='me
 $('uFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const msg=$('uMsg');msg.textContent='';
   try{UP=parseSales(await readSheet(f));if(!UP.hasBal)throw new Error('الشيت مفيهوش عمود رصيد الفرع');
     const known=[...UP.m.keys()].filter(c=>ITEMS.has(c)).length,sold=[...UP.m.values()].filter(x=>x.sold>0).length;
-    $('uPrev').innerHTML=`<div class="note">${nf0.format(UP.m.size)} صنف في الشيت${UP.branch?' · فرع '+esc(UP.branch):''} · ${nf0.format(sold)} اتباع منهم · ${nf0.format(UP.m.size-known)} صنف جديد مش في الإعداد.</div>`;$('uSave').disabled=!B;msg.textContent=$('uDept').value?'':'اختار القسم';}
+    // a sheet that has both medicines and cosmetics is saved as one sheet for both departments
+    const gc={med:0,cos:0};[...UP.m.keys()].forEach(c=>{const it=ITEMS.get(c);if(it)gc[grp(it)]++;});const mixed=gc.med>0&&gc.cos>0;
+    if(!LOCK){if(mixed)$('uDept').value='all';else if($('uDept').value==='all')$('uDept').value=gc.cos>gc.med?'cos':'med';}
+    $('uPrev').innerHTML=`<div class="note">${nf0.format(UP.m.size)} صنف في الشيت${UP.branch?' · فرع '+esc(UP.branch):''} · ${nf0.format(sold)} اتباع منهم · ${nf0.format(UP.m.size-known)} صنف جديد مش في الإعداد.${mixed?` الشيت فيه أدوية (${nf0.format(gc.med)}) ومستحضرات (${nf0.format(gc.cos)})${LOCK?'':'، هيتحفظ للقسمين'}.`:''}</div>`;$('uSave').disabled=!B;msg.textContent=$('uDept').value?'':'اختار القسم';}
   catch(err){UP=null;$('uSave').disabled=true;msg.className='msg err';msg.textContent=err.message;}};
 $('uSave').onclick=async()=>{if(!UP||!B)return;const dp=$('uDept').value;if(!dp){$('uMsg').className='msg err';$('uMsg').textContent='اختار القسم الأول (أدوية ولا مستحضرات)';return;}const d=$('uDate').value||today(),btn=$('uSave'),msg=$('uMsg'),pg=$('uProg');btn.disabled=true;pg.hidden=false;msg.className='msg';msg.textContent='جاري الحفظ…';
   try{const rows=[...UP.m.values()].filter(x=>x.sold!==0).map(x=>[x.code,+x.sold.toFixed(3)]);const b=[...UP.m.values()].filter(x=>x.bal!=null).map(x=>[x.code,+x.bal.toFixed(3)]);
