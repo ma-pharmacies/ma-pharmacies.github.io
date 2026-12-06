@@ -52,7 +52,7 @@ td.q{font-weight:700;font-size:16px;color:var(--navy)}
 tr.done td{opacity:.45}tr.done td.tick{opacity:1}
 .tick input{width:22px;height:22px;accent-color:var(--green);cursor:pointer}
 .tag{display:inline-block;border-radius:6px;padding:0 7px;font-size:12px;font-weight:600;white-space:nowrap}
-.t-run{background:#E3F1FA;color:#00577A}.t-reg{background:#E8F6EC;color:#0E7A33}.t-rare{background:#F3EEFB;color:#6A4BB5}.t-dead{background:#FBE9E6;color:#A33522}.t-new{background:#FFF4DA;color:#8A5B00}
+.t-run{background:#E3F1FA;color:#00577A}.t-reg{background:#E8F6EC;color:#0E7A33}.t-rare{background:#F3EEFB;color:#6A4BB5}.t-dead{background:#FBE9E6;color:#A33522}.t-new{background:#FFF4DA;color:#8A5B00}.t-req{background:#EEF1F3;color:#4B5B66}
 .t-yest{background:#FFF4DA;color:#8A5B00}
 .msg{font-weight:600;font-size:14px}.ok{color:var(--green)}.err{color:var(--red)}
 .empty{padding:40px 10px;text-align:center;color:var(--mut)}
@@ -158,7 +158,7 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
       <div class="grid2"><label class="f">الصنف (الكود أو جزء من الاسم)<input id="fxQ" list="fxList"><datalist id="fxList"></datalist></label><label class="f">الرصيد المطلوب<input id="fxN" type="number" min="0" step="1"></label></div>
       <div class="bar" style="margin-top:10px"><button class="btn" id="fxAdd">حفظ</button><span class="msg" id="fxMsg"></span></div>
       <div class="scroll" style="margin-top:10px"><table id="fxTbl"></table></div></div>
-    <div class="card"><h2>القواعد</h2><p>الرصيد المطلوب لكل صنف = استهلاك عدد الأيام ده حسب نوعه، أو <b>أكبر بيعة</b> لو أكبر منه، لكل الأنواع. أكبر بيعة = أكبر كمية اتباعت من الصنف في بيعة واحدة (فاتورة واحدة في ملف الـ 5 شهور، أو يوم واحد في الشيتات اليومية)، واتكررت 3 مرات على الأقل في آخر 5 شهور، <b>وحصلت مرة على الأقل في آخر شهر</b>. لو محصلتش في آخر شهر، الصنف بيرجع لمعدل استهلاكه، واللي زيادة عنده بيظهر في الزيادة (أو الراكد لو مبقاش بيتباع). الأرقام دي بتتثبّت مع رفع المخزون أول الشهر، ولو غيّرت القواعد بتتحسب تاني على طول.</p>
+    <div class="card"><h2>القواعد</h2><p><b>راننج</b> (بيع الشهر ≥ حد الراننج): رصيد يكفي أيام الراننج. <b>عادي</b> (بيع الشهر علبة أو أكتر): رصيد يكفي أيام العادي، وأقل حاجة علبة. <b>نادر</b> (أقل من علبة في الشهر، بس اتباع منه العدد ده أو أكتر في آخر 5 شهور): رصيد يكفي أيام النادر، وغالباً بيطلع شريط، فبيتطلب لما يخلص. <b>حسب الطلب</b> (اتباع أقل من كده): مش بيتطلب. أي صنف نادر أو حسب الطلب <b>اتباع في الشهرين اللي فاتوا ورا بعض، أو اتباع منه علبتين في آخر شهر</b> بيتحوّل عادي للشهر ده، ولو عدّى شهر من غير بيع بيرجع نادر. <b>أكبر بيعة</b> (للراننج والعادي بس): أكبر كمية في بيعة واحدة اتكررت 3 مرات في آخر 5 شهور وحصلت في آخر شهر، ولو أكبر من رقم القاعدة بتتعتمد. الأرقام بتتثبّت مع رفع المخزون أول الشهر، ولو غيّرت القواعد بتتحسب تاني على طول.</p>
       <div class="grid2" id="sRules"></div>
       <div class="bar" style="margin-top:10px"><button class="btn" id="sSaveRules">حفظ القواعد</button><span class="msg" id="sRMsg"></span></div>
     </div>
@@ -256,9 +256,9 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf0=new Intl.NumberFormat('en-US',{maximumFractionDigits:0}),nf1=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
 const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
-const DEF={run:10,reg:7,rare:5,over:14,runMin:10,regMin:1,rareKeep:3,bigN:3,bigRecent:31};
+const DEF={run:10,reg:7,rare:5,over:14,runMin:10,regMin:1,rareMin:3,bigN:3,bigRecent:31};
 const DEPT={med:'أدوية',cos:'مستحضرات',sup:'مستلزمات',unk:'غير محدد'};
-const CLS={run:['راننج','t-run'],reg:['عادي','t-reg'],rare:['نادر','t-rare'],dead:['راكد','t-dead'],new:['جديد','t-new']};
+const CLS={run:['راننج','t-run'],reg:['عادي','t-reg'],rare:['نادر','t-rare'],req:['حسب الطلب','t-req'],dead:['راكد','t-dead'],new:['جديد','t-new']};
 const CH=1200; // items per stored chunk
 let db=null,user=null,me=null,OWNER=true,FULL=true,LOCK=null;
 let BR=[],B=null,ITEMS=new Map(),BAL=new Map(),DAYS=[],CHK={},CHKY={},unsubChk=null,MYNAME='';
@@ -281,11 +281,12 @@ const grp=it=>it.dept==='cos'?'cos':'med';
 // one pass over the daily history (the detailed 5-month file + the daily sheets) for the 5 months up to `asof`
 let STC={},FIX=new Map();
 function stats(asof){const key=asof+'|'+DAYS.length+'|'+(DAYS[0]?.at||0);if(STC.key===key)return STC.v;
-  const from=addDays(asof,-WIN),Q=new Map(),K=new Map(),EV=new Map(),first={med:null,cos:null};
+  const from=addDays(asof,-WIN),Q=new Map(),K=new Map(),EV=new Map(),M1=new Map(),M2=new Map(),m1=addDays(asof,-30),m2=addDays(asof,-60),first={med:null,cos:null};
   for(const d of DAYS){if(d.date<=from||d.date>asof)continue;(d.dept==='all'?['med','cos']:[d.dept]).forEach(g=>{if(g in first&&(!first[g]||d.date<first[g]))first[g]=d.date;});
-    d.m.forEach((v,c)=>{Q.set(c,(Q.get(c)||0)+v);if(v>0)K.set(c,(K.get(c)||0)+1);const qs=d.inv.get(c)||(v>0?[v]:[]);if(qs.length){let e=EV.get(c);if(!e)EV.set(c,e=[]);qs.forEach(q=>q>0&&e.push([d.date,q]));}});}
+    const MM=d.date>m1?M1:d.date>m2?M2:null;
+    d.m.forEach((v,c)=>{Q.set(c,(Q.get(c)||0)+v);if(MM&&v>0)MM.set(c,(MM.get(c)||0)+v);if(v>0)K.set(c,(K.get(c)||0)+1);const qs=d.inv.get(c)||(v>0?[v]:[]);if(qs.length){let e=EV.get(c);if(!e)EV.set(c,e=[]);qs.forEach(q=>q>0&&e.push([d.date,q]));}});}
   const span={med:first.med?dayDiff(first.med,asof)+1:0,cos:first.cos?dayDiff(first.cos,asof)+1:0};
-  const v={asof,from,Q,K,EV,span};STC={key,v};return v;}
+  const v={asof,from,Q,K,EV,M1,M2,span};STC={key,v};return v;}
 // biggest sale: the largest quantity in one sale that happened at least bigN times in the 5 months, and at least once in the last month
 function bigSale(code,R,st){const ev=st.EV.get(code);const n=Math.max(1,R.bigN|0);if(!ev||ev.length<n)return 0;
   const xs=ev.map(e=>e[1]).sort((a,b)=>b-a);const q=xs[n-1];const rec=addDays(st.asof,-(R.bigRecent||31));
@@ -293,17 +294,21 @@ function bigSale(code,R,st){const ev=st.EV.get(code);const n=Math.max(1,R.bigN|0
 // consumption per day: from the history when it covers at least 4 weeks, otherwise the stored figure
 function usage(it,st){const sp=st?st.span[grp(it)]:0;if(sp>=28){const q=Math.max(0,st.Q.get(it.code)||0);return{avg:q/sp,sold:q,k:st.K.get(it.code)||0};}return{avg:it.avg,sold:it.sold,k:0};}
 function classOf(avg,isNew,R){const m=avg*30.4;if(isNew)return'new';if(m<=0)return'dead';if(m>=R.runMin)return'run';if(m>=R.regMin)return'reg';return'rare';}
-function target(it,R,st){const u=usage(it,st),isNew=it.isNew&&!(u.avg>0);const c=classOf(u.avg,isNew,R);let t=0;
+function target(it,R,st){const u=usage(it,st),isNew=it.isNew&&!(u.avg>0);let c=classOf(u.avg,isNew,R),t=0,promo=false;
+  if(c==='rare'&&u.sold<R.rareMin-1e-9)c='req';// sold too little in the period: ordered only on a customer's request
+  // a slow item that sold in each of the last two months, or 2+ boxes in the last month, is treated as regular until a month passes without it
+  if((c==='rare'||c==='req')&&st){const a=st.M1.get(it.code)||0,b=st.M2.get(it.code)||0;if((a>0&&b>0)||a>=2-1e-9){c='reg';promo=true;}}
   if(c==='run')t=Math.max(1,Math.ceil(u.avg*R.run-1e-9));
   else if(c==='reg')t=Math.max(1,Math.ceil(u.avg*R.reg-1e-9));
-  else if(c==='rare')t=Math.max(Math.round(u.avg*R.rare),u.sold>=R.rareKeep?1:0);
+  else if(c==='rare')t=+(u.avg*R.rare).toFixed(2);// a few days' use: usually a strip, so it is reordered when it runs out
   else if(c==='new')t=1;
-  const big=st&&c!=='dead'?bigSale(it.code,R,st):0;return{c,t:Math.max(t,big),big,bigUsed:big>t,avg:u.avg,sold:u.sold,k:u.k};}
+  const big=st&&(c==='run'||(c==='reg'&&!promo))?bigSale(it.code,R,st):0;return{c,t:Math.max(t,big),big,bigUsed:big>t,promo,avg:u.avg,sold:u.sold,k:u.k};}
+const fq=n=>n>0&&n<1?String(+n.toFixed(2)):nf0.format(n);
 const lastDate=()=>DAYS[0]?.date||today();
 // the reference (class + target) is fixed for the month at the stock upload; only items added since are live
 function calc(it,R){const fx=FIX.get(it.code);const f=fx!=null?{c:it.C||'reg',t:fx,big:0,bigUsed:false,fixed:1,man:1}:it.T!=null?{c:it.C,t:it.T,big:it.G||0,bigUsed:(it.G||0)>0&&it.G>=it.T,fixed:1}:target(it,R,stats(lastDate()));const {c,big,bigUsed}=f,tt=f.t;
   const bal=BAL.has(it.code)?BAL.get(it.code):0;
-  const need=tt>bal?Math.ceil(tt-bal-1e-9):0;
+  const need=tt>bal+1e-9?(tt<1?+(tt-bal).toFixed(2):Math.ceil(tt-bal-1e-9)):0;
   const keep=Math.max(tt,Math.ceil(it.avg*R.over-1e-9));const extra=c!=='dead'&&bal-keep>=1?Math.floor(bal-keep+1e-9):0;
   return{c,t:tt,big,bigUsed,fixed:!!f.fixed,man:!!f.man,bal,need,keep,extra};}
 
@@ -383,13 +388,13 @@ function renderOrder(){const Y=yInfo();
   // purchasing sees only the item, its average monthly sales and the quantity to order
   if(!FULL){$('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th class="n">متوسط بيع الشهر</th><th class="n">الكمية المطلوبة</th><th></th></tr></thead><tbody>`+
     (V.slice(0,sh).map(r=>{const k=CHK[r.it.code],y=CHKY[r.it.code];return`<tr class="${k?'done':''}"><td class="tick"><input type="checkbox" data-code="${esc(r.it.code)}" data-q="${r.need}" ${k?'checked':''} aria-label="اتطلب"></td>
-      <td class="nm">${esc(r.it.name)} <small style="color:var(--mut)">${esc(r.it.code)}</small></td><td class="n">${nf1.format(r.it.avg*30.4)}</td><td class="n q">${nf0.format(r.need)}</td>
+      <td class="nm">${esc(r.it.name)} <small style="color:var(--mut)">${esc(r.it.code)}</small></td><td class="n">${nf1.format(r.it.avg*30.4)}</td><td class="n q">${fq(r.need)}</td>
       <td>${yTag(r,k,Y)}</td></tr>`;}).join('')||`<tr><td colspan="5" class="empty">${!B?'مفيش فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب'}</td></tr>`)+'</tbody>';
     $('oMore').hidden=V.length<=sh;$('oMore').onclick=()=>{S.show.o+=400;render();};$('oTbl').querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>toggle(cb));return;}
   $('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th>القسم</th><th>النوع</th><th class="n">بيع/شهر</th><th class="n">أكبر بيعة</th><th class="n">المطلوب</th><th class="n">الرصيد</th><th class="n">يتطلب</th><th></th></tr></thead><tbody>`+
     (V.slice(0,sh).map(r=>{const k=CHK[r.it.code],y=CHKY[r.it.code];return`<tr class="${k?'done':''}"><td class="tick"><input type="checkbox" data-code="${esc(r.it.code)}" data-q="${r.need}" ${k?'checked':''} aria-label="اتطلب"></td>
       <td class="nm">${esc(r.it.name)} <small style="color:var(--mut)">${esc(r.it.code)}</small></td><td>${DEPT[r.it.dept]||''}</td><td><span class="tag ${CLS[r.c][1]}">${CLS[r.c][0]}</span></td>
-      <td class="n">${nf1.format(r.it.avg*30.4)}</td><td class="n">${r.big?nf1.format(r.big):'–'}</td><td class="n">${nf1.format(r.t)}${r.bigUsed?' <span class="tag t-new" title="المطلوب = أكبر بيعة">أكبر بيعة</span>':''}</td><td class="n">${nf1.format(r.bal)}</td><td class="n q">${nf0.format(r.need)}</td>
+      <td class="n">${nf1.format(r.it.avg*30.4)}</td><td class="n">${r.big?nf1.format(r.big):'–'}</td><td class="n">${nf1.format(r.t)}${r.bigUsed?' <span class="tag t-new" title="المطلوب = أكبر بيعة">أكبر بيعة</span>':''}</td><td class="n">${nf1.format(r.bal)}</td><td class="n q">${fq(r.need)}</td>
       <td>${yTag(r,k,Y)}${r.man?' <span class="tag t-new">يدوي</span>':''}</td></tr>`;}).join('')||`<tr><td colspan="10" class="empty">${!B?'اختار فرع أو ضيف فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب هنا'}</td></tr>`)+'</tbody>';
   $('oMore').hidden=V.length<=sh;$('oMore').onclick=()=>{S.show.o+=400;render();};
   $('oTbl').querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>toggle(cb));
@@ -459,9 +464,9 @@ function renderTot(){const R=rules();const D=['med','cos','sup','unk'];const g={
   $('tTbl').innerHTML=`<thead><tr><th>القسم</th><th class="n">أصناف في الرصيد</th><th class="n">قيمة المخزون</th><th class="n">محتاج يتطلب</th><th class="n">قيمة الطلب</th><th class="n">راكد</th><th class="n">قيمة الراكد</th><th class="n">زيادة</th><th class="n">قيمة الزيادة</th></tr></thead><tbody>`+
     D.filter(k=>g[k].n||g[k].need).concat('all').map(k=>{const x=g[k];return`<tr ${k==='all'?'style="font-weight:700"':''}><td>${k==='all'?'الإجمالي':DEPT[k]}</td><td class="n">${nf0.format(x.n)}</td><td class="n">${nf0.format(x.v)}</td><td class="n">${nf0.format(x.need)}</td><td class="n">${nf0.format(x.nv)}</td><td class="n">${nf0.format(x.dead)}</td><td class="n">${nf0.format(x.dv)}</td><td class="n">${nf0.format(x.over)}</td><td class="n">${nf0.format(x.ov)}</td></tr>`;}).join('')+'</tbody>';
   const c={};ROWS.forEach(r=>{c[r.c]=c[r.c]||{n:0,v:0};c[r.c].n++;c[r.c].v+=r.bal*r.it.cost;});
-  const def={run:`بيع ${R.runMin}+ علبة في الشهر · رصيد ${R.run} أيام`,reg:`من ${R.regMin} لـ ${R.runMin} في الشهر · رصيد ${R.reg} أيام`,rare:`أقل من ${R.regMin} في الشهر · رصيد ${R.rare} أيام، أو علبة لو اتباع ${R.rareKeep}+ في الفترة`,dead:'مفيش بيع في الفترة · رصيد صفر',new:'صنف جديد ظهر في الشيت اليومي · بيتحسب بعد ما يبقى له تاريخ'};
-  $('cTbl').innerHTML=`<thead><tr><th>النوع</th><th>القاعدة</th><th class="n">عدد الأصناف</th><th class="n">قيمة رصيدهم</th></tr></thead><tbody>`+['run','reg','rare','dead','new'].filter(k=>c[k]).map(k=>`<tr><td><span class="tag ${CLS[k][1]}">${CLS[k][0]}</span></td><td>${def[k]}</td><td class="n">${nf0.format(c[k].n)}</td><td class="n">${nf0.format(c[k].v)}</td></tr>`).join('')+'</tbody>';}
-function renderRules(){const R=rules();const F=[['run','راننج: رصيد يكفي (أيام)'],['reg','عادي: رصيد يكفي (أيام)'],['rare','نادر: رصيد يكفي (أيام)'],['over','الزيادة: أكتر من استهلاك (أيام)'],['runMin','راننج لو بيع الشهر ≥ (علب)'],['regMin','عادي لو بيع الشهر ≥ (علب)'],['rareKeep','نادر: علبة لو اتباع في الفترة ≥'],['bigN','أكبر بيعة تتعتمد لو اتكررت في 5 شهور (مرات)'],['bigRecent','وحصلت في آخر (أيام)']];
+  const def={run:`بيع ${R.runMin}+ علبة في الشهر · رصيد ${R.run} أيام`,reg:`من ${R.regMin} لـ ${R.runMin} في الشهر · رصيد ${R.reg} أيام`,rare:`أقل من ${R.regMin} في الشهر، واتباع ${R.rareMin}+ في الفترة · رصيد ${R.rare} أيام (بيتطلب لما يخلص)`,req:`اتباع أقل من ${R.rareMin} في الفترة · مش بيتطلب إلا بطلب العميل`,dead:'مفيش بيع في الفترة · رصيد صفر',new:'صنف جديد ظهر في الشيت اليومي · بيتحسب بعد ما يبقى له تاريخ'};
+  $('cTbl').innerHTML=`<thead><tr><th>النوع</th><th>القاعدة</th><th class="n">عدد الأصناف</th><th class="n">قيمة رصيدهم</th></tr></thead><tbody>`+['run','reg','rare','req','dead','new'].filter(k=>c[k]).map(k=>`<tr><td><span class="tag ${CLS[k][1]}">${CLS[k][0]}</span></td><td>${def[k]}</td><td class="n">${nf0.format(c[k].n)}</td><td class="n">${nf0.format(c[k].v)}</td></tr>`).join('')+'</tbody>';}
+function renderRules(){const R=rules();const F=[['run','راننج: رصيد يكفي (أيام)'],['reg','عادي: رصيد يكفي (أيام)'],['rare','نادر: رصيد يكفي (أيام)'],['over','الزيادة: أكتر من استهلاك (أيام)'],['runMin','راننج لو بيع الشهر ≥ (علب)'],['regMin','عادي لو بيع الشهر ≥ (علب)'],['rareMin','نادر لو اتباع في الفترة ≥ (علب)، أقل = حسب الطلب'],['bigN','أكبر بيعة تتعتمد لو اتكررت في 5 شهور (مرات)'],['bigRecent','وحصلت في آخر (أيام)']];
   $('sRules').innerHTML=F.map(([k,l])=>`<label class="f">${l}<input type="number" step="0.5" min="0" id="r_${k}" value="${R[k]}"></label>`).join('');}
 function remind(){const el=$('remind');const ref=B?(B.refAt||B.setupAt):null;
   if(!FULL||!B||!ref||today().slice(0,7)<=ref.slice(0,7)){el.hidden=true;return;}
@@ -543,7 +548,7 @@ $('sRun').onclick=async()=>{if(!B)return;const btn=$('sRun'),msg=$('sMsg'),pg=$(
     await writeChunks(brRef(B.id).collection('bal0'),bal,{asof});// stock as uploaded: lets a deleted daily sheet's balances be rolled back
     await brRef(B.id).update({setupAt:asof,refAt:asof,itemsCount:items.length,split,histFrom:B.histFrom||[...(SET.dMed?[SET.dMed.min]:[]),...(SET.dCos?[SET.dCos.min]:[])].sort()[0]||null});
     const c={};items.forEach(i=>c[i.C]=(c[i.C]||0)+1);
-    msg.className='msg ok';msg.textContent=`اتحفظ: ${nf0.format(items.length)} صنف (راننج ${c.run||0} · عادي ${c.reg||0} · نادر ${c.rare||0} · راكد ${c.dead||0}). الرقم المرجعي اتثبّت لحد رفع المخزون الجاي.`;
+    msg.className='msg ok';msg.textContent=`اتحفظ: ${nf0.format(items.length)} صنف (راننج ${c.run||0} · عادي ${c.reg||0} · نادر ${c.rare||0} · حسب الطلب ${c.req||0} · راكد ${c.dead||0}). الرقم المرجعي اتثبّت لحد رفع المخزون الجاي.`;
     for(const k in SET)SET[k]=null;['fMed','fCos','fSup','fDMed','fDCos'].forEach(id=>{$(id).value='';$(id+'M').textContent='';});
     await loadBranch(B.id);S.tab='setup';showTab();$('sMsg').className='msg ok';$('sMsg').textContent=msg.textContent;}
   catch(e){msg.className='msg err';msg.textContent='حصل خطأ: '+(e.message||e.code);}
