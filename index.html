@@ -264,7 +264,7 @@ const DEF={run:10,reg:7,rare:5,over:14,runMin:10,regMin:1,rareMin:3,bigN:3,bigRe
 const DEPT={med:'أدوية',cos:'مستحضرات',sup:'مستلزمات',unk:'غير محدد',all:'أدوية ومستحضرات'};
 const CLS={run:['راننج','t-run'],reg:['عادي','t-reg'],rare:['نادر','t-rare'],req:['حسب الطلب','t-req'],dead:['راكد','t-dead'],new:['جديد','t-new']};
 const CH=1200; // items per stored chunk
-let db=null,user=null,me=null,OWNER=true,FULL=true,LOCK=null;
+let db=null,user=null,me=null,OWNER=true,FULL=true,LOCK=null,CANDEL=true;
 let BR=[],B=null,ITEMS=new Map(),BAL=new Map(),DAYS=[],CHK={},CHKY={},unsubChk=null,MYNAME='';
 const S={tab:'order',dept:(()=>{try{return localStorage.getItem('ord-dept')||'all';}catch(e){return'all';}})(),cls:'all',show:{o:300,d:300,v:300}};
 
@@ -354,7 +354,7 @@ async function loadBranch(id){
   const [ii,bb,dd]=await Promise.all([withTimeout(brRef(id).collection('items').get()),withTimeout(brRef(id).collection('bal').get()),loadDays(id)]);
   ii.docs.forEach(d=>(d.data().rows||[]).forEach(r=>ITEMS.set(r[0],{code:r[0],name:r[1],dept:r[2],avg:r[3]||0,sold:r[4]||0,cost:r[5]||0,price:r[6]||0,isNew:!!r[7],T:r[8]??null,C:r[9]||null,G:r[10]||0})));
   bb.docs.forEach(d=>(d.data().rows||[]).forEach(r=>BAL.set(r[0],r[1])));
-  DAYS=dd.docs.map(d=>{const x=d.data(),rs=x.rows||[];return{date:x.date,dept:x.dept||'all',h:!!x.h,at:x.at||0,m:new Map(rs.map(r=>[r[0],r[1]])),inv:new Map(rs.filter(r=>Array.isArray(r[2])).map(r=>[r[0],r[2]])),bal:x.b?new Map(x.b.map(r=>[r[0],r[1]])):null};});STC={};
+  DAYS=dd.docs.map(d=>{const x=d.data(),rs=x.rows||[];return{date:x.date,dept:x.dept||'all',h:!!x.h,at:x.at||0,u:x.u||null,m:new Map(rs.map(r=>[r[0],r[1]])),inv:new Map(rs.filter(r=>Array.isArray(r[2])).map(r=>[r[0],r[2]])),bal:x.b?new Map(x.b.map(r=>[r[0],r[1]])):null};});STC={};
   FIX=new Map((B.fix||[]).map(x=>[x[0],+x[1]]));
   {const nh=DAYS.filter(d=>!d.h).map(d=>d.date).sort();B.lastDay=nh.length?nh[nh.length-1]:null;}// the latest daily sheet that really exists
   const dt=B.lastDay||null;
@@ -461,7 +461,8 @@ function renderFix(){if(!B)return;const dl=$('fxList');if(dl.childElementCount!=
   $('fxTbl').querySelectorAll('[data-fxdel]').forEach(b=>b.onclick=()=>saveFix((B.fix||[]).filter(x=>String(x[0])!==b.dataset.fxdel)));}
 async function saveFix(L){try{await brRef(B.id).update({fix:L});B.fix=L;FIX=new Map(L.map(x=>[x[0],+x[1]]));$('fxMsg').className='msg ok';$('fxMsg').textContent='اتحفظ';render();}catch(e){$('fxMsg').className='msg err';$('fxMsg').textContent=e.message||e.code;}}
 let DELARM=null;
-function renderUpList(){const card=$('uListCard');card.hidden=!FULL;if(!FULL||!B)return;const L=DAYS.filter(d=>!d.h).sort((a,b)=>b.date.localeCompare(a.date)||a.dept.localeCompare(b.dept));
+// the admin sees every daily sheet; a buyer allowed to delete sees only the sheets they uploaded (in their department)
+function renderUpList(){const card=$('uListCard');card.hidden=!CANDEL;if(!CANDEL||!B)return;const L=DAYS.filter(d=>!d.h&&(FULL||(d.u&&d.u===me&&(!LOCK||d.dept===LOCK)))).sort((a,b)=>b.date.localeCompare(a.date)||a.dept.localeCompare(b.dept));
   $('uList').innerHTML='<thead><tr><th>التاريخ</th><th>القسم</th><th class="n">أصناف اتباعت</th><th class="n">إجمالي البيع</th><th></th></tr></thead><tbody>'+(L.map(d=>{const id=d.date+'_'+d.dept;let n=0;d.m.forEach(v=>n+=v);return`<tr><td>${esc(d.date)}</td><td>${DEPT[d.dept]||'الاتنين'}</td><td class="n">${nf0.format(d.m.size)}</td><td class="n">${nf0.format(n)}</td><td><button class="btn sec" data-del="${esc(id)}" style="height:32px">${DELARM===id?'متأكد؟ اضغط تاني':'امسح'}</button></td></tr>`;}).join('')||'<tr><td colspan="5" class="empty">لسه مفيش شيتات يومية</td></tr>')+'</tbody>';
   $('uList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;if(DELARM!==id){DELARM=id;renderUpList();return;}DELARM=null;delSheet(id);});}
 async function delSheet(id){const m=$('uListMsg');m.className='msg';m.textContent='جاري المسح…';
@@ -582,7 +583,7 @@ $('sRun').onclick=async()=>{if(!B)return;const btn=$('sRun'),msg=$('sMsg'),pg=$(
     const docs=[].concat(SET.dMed?detailDocs(SET.dMed,'med'):[],SET.dCos?detailDocs(SET.dCos,'cos'):[]);
     for(let i=0;i<docs.length;i+=20){await Promise.all(docs.slice(i,i+20).map(x=>brRef(B.id).collection('days').doc(x.id).set(x.data)));bar(.05+.45*Math.min(1,(i+20)/docs.length));}
     if(docs.length){const dd=await loadDays(B.id);
-      DAYS=dd.docs.map(d=>{const x=d.data(),rs=x.rows||[];return{date:x.date,dept:x.dept||'all',h:!!x.h,at:x.at||0,m:new Map(rs.map(r=>[r[0],r[1]])),inv:new Map(rs.filter(r=>Array.isArray(r[2])).map(r=>[r[0],r[2]]))};});STC={};}
+      DAYS=dd.docs.map(d=>{const x=d.data(),rs=x.rows||[];return{date:x.date,dept:x.dept||'all',h:!!x.h,at:x.at||0,u:x.u||null,m:new Map(rs.map(r=>[r[0],r[1]])),inv:new Map(rs.filter(r=>Array.isArray(r[2])).map(r=>[r[0],r[2]]))};});STC={};}
     // 2) the items: everything in stock, plus anything sold in the last 5 months
     const all=new Map();
     for(const k of ['med','cos','sup'])if(SET[k])for(const x of SET[k].values()){if(NONPROD.test(x.name))continue;all.set(x.code,{code:x.code,name:x.name,dept:split?k:guessDept(x.name),q:x.q,cp:x.cp,sp:x.sp});}
@@ -670,8 +671,9 @@ $('vXls').onclick=()=>saveXlsx(`زيادة_${B?.name||''}.xlsx`,[['الكود','
 /* ---------- users (Firebase) ---------- */
 let UL=null;
 async function renderUsers(force){if(!FULL)return;if(UL&&!force){drawUsers();return;}try{const q=await db.collection('access').get();UL=q.docs.map(d=>({email:d.id,...d.data()}));}catch(e){UL=[];}drawUsers();}
-function drawUsers(){const R={admin:'أدمن',buyer:'مشتريات'};$('uaTbl').innerHTML='<thead><tr><th>الاسم</th><th>اسم الدخول</th><th>الصلاحية</th><th>القسم</th><th></th></tr></thead><tbody>'+
-  [{email:FB.SUPER,name:'الأدمن الرئيسي',role:'admin',dept:'all',fixed:1}].concat(UL||[]).map(u=>`<tr><td>${esc(u.name||'')}</td><td>${esc(u.login||u.email)}</td><td>${R[u.role]||''}</td><td>${u.dept==='all'?'الاتنين':DEPT[u.dept]||''}</td><td>${u.fixed?'':`<button class="btn sec" data-del="${esc(u.email)}" style="height:32px">شيل</button>`}</td></tr>`).join('')+'</tbody>';
+function drawUsers(){const R={admin:'أدمن',buyer:'مشتريات'};$('uaTbl').innerHTML='<thead><tr><th>الاسم</th><th>اسم الدخول</th><th>الصلاحية</th><th>القسم</th><th>يمسح الشيتات اللي رفعها</th><th></th></tr></thead><tbody>'+
+  [{email:FB.SUPER,name:'الأدمن الرئيسي',role:'admin',dept:'all',fixed:1}].concat(UL||[]).map(u=>`<tr><td>${esc(u.name||'')}</td><td>${esc(u.login||u.email)}</td><td>${R[u.role]||''}</td><td>${u.dept==='all'?'الاتنين':DEPT[u.dept]||''}</td><td>${u.role==='admin'||u.fixed?'✓':`<input type="checkbox" data-candel="${esc(u.email)}" ${u.del?'checked':''}>`}</td><td>${u.fixed?'':`<button class="btn sec" data-del="${esc(u.email)}" style="height:32px">شيل</button>`}</td></tr>`).join('')+'</tbody>';
+  $('uaTbl').querySelectorAll('[data-candel]').forEach(c=>c.onchange=async()=>{try{await db.doc('access/'+c.dataset.candel).update({del:c.checked});const x=(UL||[]).find(u=>u.email===c.dataset.candel);if(x)x.del=c.checked;$('uaMsg').className='msg ok';$('uaMsg').textContent='اتحفظ.';}catch(e){$('uaMsg').className='msg err';$('uaMsg').textContent=e.message;}});
   $('uaTbl').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{try{await db.doc('access/'+b.dataset.del).delete();await renderUsers(true);}catch(e){$('uaMsg').className='msg err';$('uaMsg').textContent=e.message;}});}
 $('uaAdd').onclick=async()=>{const raw=$('uaEmail').value.trim(),em=FB.toEmail(raw),m=$('uaMsg');if(!raw||(raw.includes('@')&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))){m.className='msg err';m.textContent='اكتب اسم مستخدم أو إيميل صحيح';return;}
   try{await db.doc('access/'+em).set({name:$('uaName').value.trim(),login:raw,role:$('uaRole').value,dept:$('uaDept').value,added:today()});m.className='msg ok';m.textContent='اتضاف. ابعتله اللينك واسم المستخدم، وهو يعمل الباسورد بتاعه.';$('uaEmail').value='';$('uaName').value='';await renderUsers(true);}
@@ -696,7 +698,7 @@ $('dlgOk').onclick=async()=>{const name=$('dlgName').value.trim();if(!name)retur
   try{me=user?await user.id():null;}catch(e){}
   try{MYNAME=user&&user.label?user.label():'';}catch(e){}
   try{if(user){OWNER=!!(await user.isOwner());FULL=OWNER||!!(await user.canEdit?.());}else{OWNER=FULL=false;}}catch(e){}
-  try{const a=user&&user.acc&&user.acc();if(!FULL&&a&&(a.dept==='med'||a.dept==='cos'))LOCK=a.dept;}catch(e){}
+  CANDEL=FULL;try{const a=user&&user.acc&&user.acc();if(!FULL&&a&&(a.dept==='med'||a.dept==='cos'))LOCK=a.dept;if(a&&a.del)CANDEL=true;}catch(e){}
   applyRole();if(FULL)S.dept='all';
   try{await loadBranches();if(!BR.length){setStatus('ابدأ بإضافة فرع (زرار + فرع فوق)، وبعدها الإعداد الأول.');render();return;}await loadBranch($('brSel').value);}
   catch(e){setStatus('مش قادر أوصل للبيانات: '+(e.message||e.code),'err');}})();
