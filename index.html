@@ -294,10 +294,11 @@ function bigSale(code,R,st){const ev=st.EV.get(code);const n=Math.max(1,R.bigN|0
 // consumption per day: from the history when it covers at least 4 weeks, otherwise the stored figure
 function usage(it,st){const sp=st?st.span[grp(it)]:0;if(sp>=28){const q=Math.max(0,st.Q.get(it.code)||0);return{avg:q/sp,sold:q,k:st.K.get(it.code)||0};}return{avg:it.avg,sold:it.sold,k:0};}
 function classOf(avg,isNew,R){const m=avg*30.4;if(isNew)return'new';if(m<=0)return'dead';if(m>=R.runMin)return'run';if(m>=R.regMin)return'reg';return'rare';}
+function promoted(code,st){const a=st.M1.get(code)||0,b=st.M2.get(code)||0;return(a>=1-1e-9&&b>=1-1e-9)||a>=2-1e-9;}
 function target(it,R,st){const u=usage(it,st),isNew=it.isNew&&!(u.avg>0);let c=classOf(u.avg,isNew,R),t=0,promo=false;
   if(c==='rare'&&u.sold<R.rareMin-1e-9)c='req';// sold too little in the period: ordered only on a customer's request
-  // a slow item that sold in each of the last two months, or 2+ boxes in the last month, is treated as regular until a month passes without it
-  if((c==='rare'||c==='req')&&st){const a=st.M1.get(it.code)||0,b=st.M2.get(it.code)||0;if((a>0&&b>0)||a>=2-1e-9){c='reg';promo=true;}}
+  // a slow item that sold a full box in each of the last two months, or 2+ boxes in the last month, is treated as regular until a month passes without it
+  if((c==='rare'||c==='req')&&st&&promoted(it.code,st)){c='reg';promo=true;}
   if(c==='run')t=Math.max(1,Math.ceil(u.avg*R.run-1e-9));
   else if(c==='reg')t=Math.max(1,Math.ceil(u.avg*R.reg-1e-9));
   else if(c==='rare')t=+(u.avg*R.rare).toFixed(2);// a few days' use: usually a strip, so it is reordered when it runs out
@@ -306,11 +307,13 @@ function target(it,R,st){const u=usage(it,st),isNew=it.isNew&&!(u.avg>0);let c=c
 const fq=n=>n>0&&n<1?String(+n.toFixed(2)):nf0.format(n);
 const lastDate=()=>DAYS[0]?.date||today();
 // the reference (class + target) is fixed for the month at the stock upload; only items added since are live
-function calc(it,R){const fx=FIX.get(it.code);const f=fx!=null?{c:it.C||'reg',t:fx,big:0,bigUsed:false,fixed:1,man:1}:it.T!=null?{c:it.C,t:it.T,big:it.G||0,bigUsed:(it.G||0)>0&&it.G>=it.T,fixed:1}:target(it,R,stats(lastDate()));const {c,big,bigUsed}=f,tt=f.t;
+function calc(it,R){const fx=FIX.get(it.code);const f=fx!=null?{c:it.C||'reg',t:fx,big:0,bigUsed:false,fixed:1,man:1}:it.T!=null?{c:it.C,t:it.T,big:it.G||0,bigUsed:(it.G||0)>0&&it.G>=it.T,fixed:1}:target(it,R,stats(lastDate()));let {c,big,bigUsed}=f,tt=f.t,live=false;
+  // live check every day: a slow / on-request / new item that reaches the regular-item rule this month starts being ordered now, without waiting for the next stock upload
+  if(!f.man&&f.fixed&&c!=='run'&&c!=='reg'){const st=stats(lastDate());if(promoted(it.code,st)){const a=st.M1.get(it.code)||0;c='reg';live=true;tt=Math.max(tt,Math.max(1,Math.ceil(a/30*R.reg-1e-9)));}}
   const bal=BAL.has(it.code)?BAL.get(it.code):0;
   const need=tt>bal+1e-9?(tt<1?+(tt-bal).toFixed(2):Math.ceil(tt-bal-1e-9)):0;
   const keep=Math.max(tt,Math.ceil(it.avg*R.over-1e-9));const extra=c!=='dead'&&bal-keep>=1?Math.floor(bal-keep+1e-9):0;
-  return{c,t:tt,big,bigUsed,fixed:!!f.fixed,man:!!f.man,bal,need,keep,extra};}
+  return{c,t:tt,big,bigUsed,fixed:!!f.fixed,man:!!f.man,live,bal,need,keep,extra};}
 
 /* ---------- db helpers ---------- */
 // the sales history is read month by month (last ~6 months), so no single read is too large
@@ -389,13 +392,13 @@ function renderOrder(){const Y=yInfo();
   if(!FULL){$('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th class="n">متوسط بيع الشهر</th><th class="n">الكمية المطلوبة</th><th></th></tr></thead><tbody>`+
     (V.slice(0,sh).map(r=>{const k=CHK[r.it.code],y=CHKY[r.it.code];return`<tr class="${k?'done':''}"><td class="tick"><input type="checkbox" data-code="${esc(r.it.code)}" data-q="${r.need}" ${k?'checked':''} aria-label="اتطلب"></td>
       <td class="nm">${esc(r.it.name)} <small style="color:var(--mut)">${esc(r.it.code)}</small></td><td class="n">${nf1.format(r.it.avg*30.4)}</td><td class="n q">${fq(r.need)}</td>
-      <td>${yTag(r,k,Y)}</td></tr>`;}).join('')||`<tr><td colspan="5" class="empty">${!B?'مفيش فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب'}</td></tr>`)+'</tbody>';
+      <td>${yTag(r,k,Y)}${r.live?' <span class="tag t-reg" title="اتباع منه علبتين الشهر ده أو علبة كل شهر في آخر شهرين">اتحول عادي</span>':''}</td></tr>`;}).join('')||`<tr><td colspan="5" class="empty">${!B?'مفيش فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب'}</td></tr>`)+'</tbody>';
     $('oMore').hidden=V.length<=sh;$('oMore').onclick=()=>{S.show.o+=400;render();};$('oTbl').querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>toggle(cb));return;}
   $('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th>القسم</th><th>النوع</th><th class="n">بيع/شهر</th><th class="n">أكبر بيعة</th><th class="n">المطلوب</th><th class="n">الرصيد</th><th class="n">يتطلب</th><th></th></tr></thead><tbody>`+
     (V.slice(0,sh).map(r=>{const k=CHK[r.it.code],y=CHKY[r.it.code];return`<tr class="${k?'done':''}"><td class="tick"><input type="checkbox" data-code="${esc(r.it.code)}" data-q="${r.need}" ${k?'checked':''} aria-label="اتطلب"></td>
       <td class="nm">${esc(r.it.name)} <small style="color:var(--mut)">${esc(r.it.code)}</small></td><td>${DEPT[r.it.dept]||''}</td><td><span class="tag ${CLS[r.c][1]}">${CLS[r.c][0]}</span></td>
       <td class="n">${nf1.format(r.it.avg*30.4)}</td><td class="n">${r.big?nf1.format(r.big):'–'}</td><td class="n">${nf1.format(r.t)}${r.bigUsed?' <span class="tag t-new" title="المطلوب = أكبر بيعة">أكبر بيعة</span>':''}</td><td class="n">${nf1.format(r.bal)}</td><td class="n q">${fq(r.need)}</td>
-      <td>${yTag(r,k,Y)}${r.man?' <span class="tag t-new">يدوي</span>':''}</td></tr>`;}).join('')||`<tr><td colspan="10" class="empty">${!B?'اختار فرع أو ضيف فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب هنا'}</td></tr>`)+'</tbody>';
+      <td>${yTag(r,k,Y)}${r.live?' <span class="tag t-reg" title="اتباع منه علبتين الشهر ده أو علبة كل شهر في آخر شهرين">اتحول عادي</span>':''}${r.man?' <span class="tag t-new">يدوي</span>':''}</td></tr>`;}).join('')||`<tr><td colspan="10" class="empty">${!B?'اختار فرع أو ضيف فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب هنا'}</td></tr>`)+'</tbody>';
   $('oMore').hidden=V.length<=sh;$('oMore').onclick=()=>{S.show.o+=400;render();};
   $('oTbl').querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>toggle(cb));
 }
