@@ -499,7 +499,7 @@ function renderNotes(st,days,ms){const box=$('notes');if(!FULL||!B||!ITEMS.size|
   // 2) days with no daily sheet (each department separately), from the day after the stock upload up to yesterday
   const has={med:new Set(),cos:new Set()};DAYS.forEach(d=>{if(d.h)return;(d.dept==='all'?['med','cos']:[d.dept]).forEach(g=>has[g]&&has[g].add(d.date));});
   const dps=['med','cos'].filter(g=>[...ITEMS.values()].some(it=>grp(it)===g));const td=today(),miss={med:[],cos:[]};
-  for(let d=addDays(ref,1);d<td;d=addDays(d,1))dps.forEach(g=>{if(!has[g].has(d))miss[g].push(d);});
+  const d0=[addDays(ref,1),B.goLive||''].sort().pop();for(let d=d0;d<td;d=addDays(d,1))dps.forEach(g=>{if(!has[g].has(d))miss[g].push(d);});
   dps.forEach(g=>{if(miss[g].length)N.push(['bad',`شيت ${DEPT[g]} مترفعش ${miss[g].length===1?'يوم':'أيام'}: ${miss[g].slice(-10).join('، ')}${miss[g].length>10?' …':''}`]);});
   const tdm=dps.filter(g=>!has[g].has(td));if(tdm.length)N.push(['warn',`شيت النهارده (${td}) لسه مترفعش: ${tdm.map(g=>DEPT[g]).join(' و ')}`]);
   // 3) stock now vs the stock at the start of the month
