@@ -314,6 +314,7 @@ function target(it,R,st){const u=usage(it,st),isNew=it.isNew&&!(u.avg>0);let c=c
   else if(c==='new')t=1;
   const big=st&&(c==='run'||(c==='reg'&&!promo))?bigSale(it.code,R,st):0;return{c,t:Math.max(t,big),big,bigUsed:big>t,promo,avg:u.avg,sold:u.sold,k:u.k};}
 const fq=n=>n>0&&n<1?String(+n.toFixed(2)):nf0.format(n);
+let SOLD=null;
 const lastDate=()=>DAYS[0]?.date||today();
 // the reference (class + target) is fixed for the month at the stock upload; only items added since are live
 function calc(it,R){const fx=FIX.get(it.code);const f=fx!=null?{c:it.C||'reg',t:fx,big:0,bigUsed:false,fixed:1,man:1}:it.T!=null?{c:it.C,t:it.T,big:it.G||0,bigUsed:(it.G||0)>0&&it.G>=it.T,fixed:1}:target(it,R,stats(lastDate()));let {c,big,bigUsed}=f,tt=f.t,live=false;
@@ -322,7 +323,8 @@ function calc(it,R){const fx=FIX.get(it.code);const f=fx!=null?{c:it.C||'reg',t:
     else if((c==='req'||c==='dead')&&toRare(it.code,st)){const u=usage(it,st);c='rare';live='rare';tt=Math.max(tt,+(u.avg*R.rare).toFixed(2),0.01);}}
   const bal=BAL.has(it.code)?BAL.get(it.code):0;
   // a target under one box (a few days of a slow item): once the stock falls below it, one box is ordered, since less than a box can't be ordered
-  const need=tt>bal+1e-9?(tt<1?1:Math.ceil(tt-bal-1e-9)):0;
+  // only items that sold in a daily sheet since the stock upload are ordered, so old shortages are not all bought back at once
+  const need=SOLD&&!SOLD.has(it.code)?0:tt>bal+1e-9?(tt<1?1:Math.ceil(tt-bal-1e-9)):0;
   const keep=Math.max(tt,Math.ceil(it.avg*R.over-1e-9));const extra=c!=='dead'&&bal-keep>=1?Math.floor(bal-keep+1e-9):0;
   return{c,t:tt,big,bigUsed,fixed:!!f.fixed,man:!!f.man,live,bal,need,keep,extra};}
 
@@ -366,6 +368,7 @@ async function loadBranch(id){
 let ROWS=[],NX={days:0};
 // running preview of next month's reference: what the monthly update would fix if it ran on the latest sheet
 function compute(){const R=rules();ROWS=[];const ld=DAYS[0]?.date;const after=DAYS.filter(d=>!d.h&&d.date>(B?.refAt||B?.setupAt||'9'));
+  SOLD=new Set();after.forEach(d=>{if(B&&B.goLive&&d.date<B.goLive)return;d.m.forEach((v,c)=>{if(v>0)SOLD.add(c);});});
   NX={days:new Set(after.map(d=>d.date)).size,from:after.length?after[after.length-1].date:null,to:after[0]?.date||null};
   const st=NX.days&&ld?stats(ld):null;const mon=st?addDays(ld,-30):null;const Mq=new Map(),Mk=new Map();
   if(st)for(const d of after){d.m.forEach((v,c)=>{Mq.set(c,(Mq.get(c)||0)+v);if(v>0)Mk.set(c,(Mk.get(c)||0)+1);});}
@@ -397,7 +400,7 @@ function renderOrder(){const Y=yInfo();
   const val=L.reduce((s,r)=>s+r.need*(r.it.cost||r.it.price*.73),0);
   $('oK').innerHTML=`<div class="kpi"><b>${nf0.format(L.length)}</b><span>صنف محتاج يتطلب</span></div><div class="kpi"><b>${nf0.format(L.length-done)}</b><span>لسه متطلبش</span></div><div class="kpi"><b style="color:var(--green)">${nf0.format(done)}</b><span>اتطلب النهارده ✓</span></div>`+(FULL?`<div class="kpi"><b>${nf0.format(val)}</b><span>قيمة الطلب التقريبية (تكلفة)</span></div>`:'');
   $('oT').textContent=B?`الطلب اليومي · ${B.name}${B.lastDay?' · شيت '+B.lastDay:''}`:'الطلب اليومي';
-  $('oP').textContent=!B?'':!ST.med&&!ST.cos?'لسه مفيش شيت يومي اترفع بعد رفع المخزون.':`المطلوب ثابت للشهر (اتحدد ${B.refAt||B.setupAt||''}). الكمية = المطلوب − الرصيد في آخر شيت. علّم ✓ على الصنف لما يتطلب، واللي متعلّمش عليه بيفضل لطلب بكرة.`+(!ST.med?' (الأدوية هتظهر أول ما شيت الأدوية يترفع)':!ST.cos?' (المستحضرات هتظهر أول ما شيت المستحضرات يترفع)':'');
+  $('oP').textContent=!B?'':!ST.med&&!ST.cos?'لسه مفيش شيت يومي اترفع بعد رفع المخزون.':`المطلوب ثابت للشهر (اتحدد ${B.refAt||B.setupAt||''}). بيطلع بس الأصناف اللي اتباعت في الشيتات اليومية، والكمية = المطلوب − الرصيد في آخر شيت. علّم ✓ على الصنف لما يتطلب، واللي متعلّمش عليه بيفضل لطلب بكرة.`+(!ST.med?' (الأدوية هتظهر أول ما شيت الأدوية يترفع)':!ST.cos?' (المستحضرات هتظهر أول ما شيت المستحضرات يترفع)':'');
   const sh=S.show.o;
   // purchasing sees only the item, its average monthly sales and the quantity to order
   if(!FULL){$('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th class="n">المطلوب</th></tr></thead><tbody>`+
