@@ -612,15 +612,18 @@ $('uFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const msg=$
     const known=[...UP.m.keys()].filter(c=>ITEMS.has(c)).length,sold=[...UP.m.values()].filter(x=>x.sold>0).length;
     // a sheet that has both medicines and cosmetics is saved as one sheet for both departments
     const gc={med:0,cos:0};[...UP.m.keys()].forEach(c=>{const it=ITEMS.get(c);if(it)gc[grp(it)]++;});const mixed=gc.med>0&&gc.cos>0;
-    if(!LOCK){if(mixed)$('uDept').value='all';else if($('uDept').value==='all')$('uDept').value=gc.cos>gc.med?'cos':'med';}
-    $('uPrev').innerHTML=`<div class="note">${nf0.format(UP.m.size)} صنف في الشيت${UP.branch?' · فرع '+esc(UP.branch):''} · ${nf0.format(sold)} اتباع منهم · ${nf0.format(UP.m.size-known)} صنف جديد مش في الإعداد.${mixed?` الشيت فيه أدوية (${nf0.format(gc.med)}) ومستحضرات (${nf0.format(gc.cos)})${LOCK?'':'، هيتحفظ للقسمين'}.`:''}</div>`;$('uSave').disabled=!B;msg.textContent=$('uDept').value?'':'اختار القسم';}
+    if(LOCK&&gc[LOCK]===0&&(gc.med+gc.cos)>0)throw new Error(`الشيت ده كله ${DEPT[LOCK==='med'?'cos':'med']}، وانت مسموح لك ترفع ${DEPT[LOCK]} بس`);
+    if(!LOCK&&FULL){if(mixed)$('uDept').value='all';else if($('uDept').value==='all')$('uDept').value=gc.cos>gc.med?'cos':'med';}
+    $('uPrev').innerHTML=`<div class="note">${nf0.format(UP.m.size)} صنف في الشيت${UP.branch?' · فرع '+esc(UP.branch):''} · ${nf0.format(sold)} اتباع منهم · ${nf0.format(UP.m.size-known)} صنف جديد مش في الإعداد.${mixed?` الشيت فيه أدوية (${nf0.format(gc.med)}) ومستحضرات (${nf0.format(gc.cos)})${FULL?'، هيتحفظ للقسمين':LOCK?`، هيتحفظ منه ${DEPT[LOCK]} بس`:'، هيتحفظ منه القسم اللي هتختاره بس'}.`:''}</div>`;$('uSave').disabled=!B;msg.textContent=$('uDept').value?'':'اختار القسم';}
   catch(err){UP=null;$('uSave').disabled=true;msg.className='msg err';msg.textContent=err.message;}};
 $('uSave').onclick=async()=>{if(!UP||!B)return;const dp=$('uDept').value;if(!dp){$('uMsg').className='msg err';$('uMsg').textContent='اختار القسم الأول (أدوية ولا مستحضرات)';return;}const d=$('uDate').value||today(),btn=$('uSave'),msg=$('uMsg'),pg=$('uProg');btn.disabled=true;pg.hidden=false;msg.className='msg';msg.textContent='جاري الحفظ…';
+  // a department upload keeps only that department's items (and new items not set up yet), so a mixed sheet never writes the other department
+  if(dp!=='all'){const f=new Map();UP.m.forEach((x,c)=>{const it=ITEMS.get(c);if(!it||grp(it)===dp)f.set(c,x);});UP.m=f;}
   try{const rows=[...UP.m.values()].filter(x=>x.sold!==0).map(x=>[x.code,+x.sold.toFixed(3)]);const b=[...UP.m.values()].filter(x=>x.bal!=null).map(x=>[x.code,+x.bal.toFixed(3)]);
     await brRef(B.id).collection('days').doc(d+'_'+dp).set({date:d,dept:dp,rows,b,at:Date.now(),u:me});pg.firstElementChild.style.width='30%';
     for(const x of UP.m.values()){if(x.bal!=null)BAL.set(x.code,+x.bal.toFixed(3));}
     const newItems=[...UP.m.values()].filter(x=>!ITEMS.has(x.code));
-    if(newItems.length){const all=[...ITEMS.values()].map(itemRow).concat(newItems.map(x=>[x.code,x.name,dp,0,0,+((x.price||0)*.73).toFixed(2),x.price||0,1,null,null,0]));
+    if(newItems.length){const all=[...ITEMS.values()].map(itemRow).concat(newItems.map(x=>[x.code,x.name,dp==='all'?'unk':dp,0,0,+((x.price||0)*.73).toFixed(2),x.price||0,1,null,null,0]));
       await writeChunks(brRef(B.id).collection('items'),all);}
     pg.firstElementChild.style.width='60%';
     await writeChunks(brRef(B.id).collection('bal'),[...BAL.entries()],{asof:d},f=>pg.firstElementChild.style.width=(60+f*35)+'%');
@@ -673,6 +676,7 @@ $('uaAdd').onclick=async()=>{const raw=$('uaEmail').value.trim(),em=FB.toEmail(r
 // purchasing sees only the daily upload and the daily order; the owner (and editors) see everything
 function applyRole(){const keep=['order','up'];document.querySelectorAll('#tabs button').forEach(b=>b.hidden=!FULL&&!keep.includes(b.dataset.t));$('brAdd').hidden=!FULL;
   // a purchaser of one department only ever sees and uploads that department
+  {const ao=$('uDept').querySelector('option[value=all]');if(ao){ao.hidden=!FULL;ao.disabled=!FULL;}if(!FULL&&$('uDept').value==='all')$('uDept').value='';}
   if(LOCK){S.dept=LOCK;const sel=$('uDept');sel.value=LOCK;sel.disabled=true;[...sel.options].forEach(o=>o.hidden=o.value!==LOCK);}
   if(!FULL&&!keep.includes(S.tab)){S.tab='order';showTab();}}
 function showTab(){if(!FULL&&!['order','up'].includes(S.tab))S.tab='order';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));document.querySelectorAll('main section').forEach(s=>s.hidden=s.dataset.v!==S.tab);render();}
