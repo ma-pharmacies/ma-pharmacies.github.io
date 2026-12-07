@@ -600,7 +600,7 @@ function expRows(){if(!B||!B.exp)return[];const asof=B.expAt||B.refAt||'';const 
   const out=[];let rows;try{rows=JSON.parse(B.exp);}catch(e){return[];}
   rows.forEach(([code,L])=>{const r=RM.get(String(code));if(!r)return;let s=sold.get(String(code))||0;const per=(r.it.avg||0);let ahead=0;
     L.forEach(([ym,q0])=>{let q=q0;if(s>0){const t=Math.min(s,q);q-=t;s-=t;}if(q<=1e-9)return;
-      const days=Math.round((new Date(+ym.slice(0,4),+ym.slice(5,7),0)-new Date(td+'T00:00:00'))/864e5);// a batch is good to the end of its expiry monthif(days>366){ahead+=q;return;}
+      const days=Math.round((new Date(+ym.slice(0,4),+ym.slice(5,7),0)-new Date(td+'T00:00:00'))/864e5);/* a batch is good to the end of its expiry month */if(days>366){ahead+=q;return;}
       const can=days<=0?0:Math.max(0,per*days-ahead),risk=days<=0?q:Math.max(0,q-can);ahead+=q;
       if(risk>1e-9)out.push({r,ym,days,q,can:Math.min(q,can),risk,cost:risk*(r.it.cost||0),price:risk*(r.it.price||0)});});});
   return out.sort((a,b)=>a.ym.localeCompare(b.ym)||b.cost-a.cost);}
