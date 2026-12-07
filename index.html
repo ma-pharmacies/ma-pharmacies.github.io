@@ -265,7 +265,7 @@ const DEPT={med:'أدوية',cos:'مستحضرات',sup:'مستلزمات',unk:'
 const CLS={run:['راننج','t-run'],reg:['عادي','t-reg'],rare:['نادر','t-rare'],req:['حسب الطلب','t-req'],dead:['راكد','t-dead'],new:['جديد','t-new']};
 const CH=1200; // items per stored chunk
 let db=null,user=null,me=null,OWNER=true,FULL=true,LOCK=null,CANDEL=true;
-let BR=[],B=null,ITEMS=new Map(),BAL=new Map(),DAYS=[],CHK={},CHKY={},unsubChk=null,MYNAME='';
+let BR=[],B=null,ITEMS=new Map(),BAL=new Map(),DAYS=[],CHK={},CHKY={},unsubChk=null,LD={},PD={},CHKD={},CHKYD={},MYNAME='';
 const S={tab:'order',dept:(()=>{try{return localStorage.getItem('ord-dept')||'all';}catch(e){return'all';}})(),cls:'all',show:{o:300,d:300,v:300}};
 
 /* ---------- name-based department (until the stock files are split) ---------- */
@@ -347,7 +347,7 @@ async function loadBranches(){const q=await withTimeout(db.collection('branches'
   sel.innerHTML=BR.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')||'<option value="">لا يوجد فروع</option>';
   if(cur&&BR.some(b=>b.id===cur))sel.value=cur;}
 async function loadBranch(id){
-  if(unsubChk){unsubChk();unsubChk=null;}ITEMS=new Map();BAL=new Map();DAYS=[];CHK={};CHKY={};B=null;
+  if(unsubChk){unsubChk();unsubChk=null;}ITEMS=new Map();BAL=new Map();DAYS=[];CHK={};CHKY={};LD={};PD={};CHKD={};CHKYD={};B=null;
   if(!id){render();return;}try{localStorage.setItem('ord-br',id);}catch(e){}
   setStatus('جاري تحميل بيانات الفرع…');
   const bs=await withTimeout(brRef(id).get());if(!bs.exists){setStatus('الفرع مش موجود','err');return;}B={id,...bs.data()};
@@ -357,11 +357,13 @@ async function loadBranch(id){
   DAYS=dd.docs.map(d=>{const x=d.data(),rs=x.rows||[];return{date:x.date,dept:x.dept||'all',h:!!x.h,at:x.at||0,u:x.u||null,m:new Map(rs.map(r=>[r[0],r[1]])),inv:new Map(rs.filter(r=>Array.isArray(r[2])).map(r=>[r[0],r[2]])),bal:x.b?new Map(x.b.map(r=>[r[0],r[1]])):null};});STC={};
   FIX=new Map((B.fix||[]).map(x=>[x[0],+x[1]]));
   {const nh=DAYS.filter(d=>!d.h).map(d=>d.date).sort();B.lastDay=nh.length?nh[nh.length-1]:null;}// the latest daily sheet that really exists
-  const dt=B.lastDay||null;
-  if(dt){const prev=DAYS.find(d=>d.date<dt)?.date;
-    if(prev){const y=await withTimeout(brRef(id).collection('checks').doc(prev).get()).catch(()=>null);CHKY=y&&y.exists?(y.data().c||{}):{};}
-    let first=true;const timer=setTimeout(()=>setStatus('العلامات ممكن تكون مش محدّثة (مفيش اتصال)','err'),10000);
-    unsubChk=brRef(id).collection('checks').doc(dt).onSnapshot(s=>{clearTimeout(timer);CHK=s.exists?(s.data().c||{}):{};if(first){first=false;}render();},e=>{clearTimeout(timer);setStatus('مش قادر أقرا العلامات: '+e.message,'err');});}
+  // each department has its own order day: the latest sheet of that department (a medicines sheet today doesn't move the cosmetics order, and the reverse)
+  ['med','cos'].forEach(g=>{const ds=[...new Set(DAYS.filter(d=>!d.h&&(d.dept===g||d.dept==='all')).map(d=>d.date))].sort();LD[g]=ds[ds.length-1]||null;PD[g]=ds[ds.length-2]||null;});
+  const cur=[...new Set(Object.values(LD).filter(Boolean))],prv=[...new Set(Object.values(PD).filter(Boolean))];
+  for(const d of prv){const y=await withTimeout(brRef(id).collection('checks').doc(d).get()).catch(()=>null);CHKYD[d]=y&&y.exists?(y.data().c||{}):{};}mergeChk();
+  if(cur.length){let first=true;const timer=setTimeout(()=>setStatus('العلامات ممكن تكون مش محدّثة (مفيش اتصال)','err'),10000);
+    const un=cur.map(d=>brRef(id).collection('checks').doc(d).onSnapshot(s=>{clearTimeout(timer);CHKD[d]=s.exists?(s.data().c||{}):{};mergeChk();render();},e=>{clearTimeout(timer);setStatus('مش قادر أقرا العلامات: '+e.message,'err');}));
+    unsubChk=()=>un.forEach(f=>f());}
   setStatus(null);render();}
 
 /* ---------- order list ---------- */
@@ -383,8 +385,11 @@ const matchQ=(r,q)=>!q||String(r.it.code).includes(q)||r.it.name.toLowerCase().i
 // the daily order starts per department with that department's first daily sheet after the stock upload
 function started(){const ref=B?.refAt||B?.setupAt||'';const o={};DAYS.forEach(d=>{if(!d.h&&d.date>=ref)(d.dept==='all'?['med','cos']:[d.dept]).forEach(g=>o[g]=1);});return o;}
 const inOrder=(r,st)=>st[grp(r.it)];
-function yInfo(){const dt=B?.lastDay;if(!dt)return null;const today=DAYS.filter(d=>!d.h&&d.date===dt),pd=DAYS.find(d=>d.date<dt)?.date,prev=DAYS.filter(d=>!d.h&&d.date===pd);
-  const sold=new Map();today.forEach(d=>d.m.forEach((v,c)=>sold.set(c,(sold.get(c)||0)+v)));const pb=new Map();prev.forEach(d=>d.bal&&d.bal.forEach((v,c)=>pb.set(c,v)));return{sold,pb};}
+const itemOf=c=>ITEMS.get(c)??ITEMS.get(+c)??ITEMS.get(String(c));
+const dayOf=c=>{const it=itemOf(c);return LD[it?grp(it):'med']||B?.lastDay||null;};
+function mergeChk(){const pick=(src,days)=>{const o={};['med','cos'].forEach(g=>{const c=src[days[g]]||{};Object.keys(c).forEach(k=>{const it=itemOf(k);if((it?grp(it):'med')===g)o[k]=c[k];});});return o;};CHK=pick(CHKD,LD);CHKY=pick(CHKYD,PD);}
+function yInfo(){if(!B?.lastDay)return null;const sold=new Map(),pb=new Map();
+  ['med','cos'].forEach(g=>{const on=d=>!d.h&&(d.dept===g||d.dept==='all');DAYS.filter(d=>on(d)&&d.date===LD[g]).forEach(d=>d.m.forEach((v,c)=>sold.set(c,(sold.get(c)||0)+v)));DAYS.filter(d=>on(d)&&d.date===PD[g]).forEach(d=>d.bal&&d.bal.forEach((v,c)=>pb.set(c,v)));});return{sold,pb};}
 function yTag(r,k,Y){const y=CHKY[r.it.code];if(!y||k)return'';if(Y&&(Y.sold.get(r.it.code)||0)>0)return'';if(Y&&Y.pb.has(r.it.code)&&r.bal>Y.pb.get(r.it.code))return'';return'<span class="tag t-yest">اتطلب امبارح ولسه موصلش</span>';}
 function renderOrder(){const Y=yInfo();
   const q=$('oQ').value.trim().toLowerCase(),hide=$('oHide').checked;const ST=started();
@@ -399,7 +404,7 @@ function renderOrder(){const Y=yInfo();
   const ord={run:0,reg:1,new:2,rare:3};V.sort((a,b)=>(!!CHK[a.it.code])-(!!CHK[b.it.code])||(a.bal>0)-(b.bal>0)||ord[a.c]-ord[b.c]||b.need*b.it.cost-a.need*a.it.cost);
   const val=L.reduce((s,r)=>s+r.need*(r.it.cost||r.it.price*.73),0);
   $('oK').innerHTML=`<div class="kpi"><b>${nf0.format(L.length)}</b><span>صنف محتاج يتطلب</span></div><div class="kpi"><b>${nf0.format(L.length-done)}</b><span>لسه متطلبش</span></div><div class="kpi"><b style="color:var(--green)">${nf0.format(done)}</b><span>اتطلب النهارده ✓</span></div>`+(FULL?`<div class="kpi"><b>${nf0.format(val)}</b><span>قيمة الطلب التقريبية (تكلفة)</span></div>`:'');
-  $('oT').textContent=B?`الطلب اليومي · ${B.name}${B.lastDay?' · شيت '+B.lastDay:''}`:'الطلب اليومي';
+  $('oT').textContent=B?`الطلب اليومي · ${B.name}${B.lastDay?' · شيت '+(LD.med===LD.cos?LD.med:[LD.med&&'أدوية '+LD.med,LD.cos&&'مستحضرات '+LD.cos].filter(Boolean).join(' · ')):''}`:'الطلب اليومي';
   $('oP').textContent=!B?'':!ST.med&&!ST.cos?'لسه مفيش شيت يومي اترفع بعد رفع المخزون.':`المطلوب ثابت للشهر (اتحدد ${B.refAt||B.setupAt||''}). بيطلع بس الأصناف اللي اتباعت في الشيتات اليومية، والكمية = المطلوب − الرصيد في آخر شيت. علّم ✓ على الصنف لما يتطلب، واللي متعلّمش عليه بيفضل لطلب بكرة.`+(!ST.med?' (الأدوية هتظهر أول ما شيت الأدوية يترفع)':!ST.cos?' (المستحضرات هتظهر أول ما شيت المستحضرات يترفع)':'');
   const sh=S.show.o;
   // purchasing sees only the item, its average monthly sales and the quantity to order
@@ -417,11 +422,11 @@ function renderOrder(){const Y=yInfo();
 }
 let wq=Promise.resolve();
 function toggle(cb){const code=cb.dataset.code,on=cb.checked;if(!B?.lastDay){cb.checked=!on;$('oMsg').className='msg err';$('oMsg').textContent='ارفع شيت يومي الأول';return;}
-  const ref=brRef(B.id).collection('checks').doc(B.lastDay);const prevState=CHK[code];
-  if(on)CHK[code]={q:+cb.dataset.q,u:me,n:MYNAME,t:Date.now()};else delete CHK[code];render();
-  wq=wq.then(async()=>{try{const s=await ref.get();if(!s.exists)await ref.set({date:B.lastDay,c:{}});
+  const day=dayOf(code),ref=brRef(B.id).collection('checks').doc(day);const prevState=CHK[code];
+  if(on)CHK[code]={q:+cb.dataset.q,u:me,n:MYNAME,t:Date.now()};else delete CHK[code];{const c=Object.assign({},CHKD[day]||{});if(on)c[code]=CHK[code];else delete c[code];CHKD[day]=c;}render();
+  wq=wq.then(async()=>{try{const s=await ref.get();if(!s.exists)await ref.set({date:day,c:{}});
       if(on)await ref.update({c:{[code]:{q:+cb.dataset.q,u:me,n:MYNAME,t:Date.now()}}});
-      else{const cur=Object.assign({},(await ref.get()).data()?.c||{});delete cur[code];await ref.set({date:B.lastDay,c:cur});}
+      else{const cur=Object.assign({},(await ref.get()).data()?.c||{});delete cur[code];await ref.set({date:day,c:cur});}
       $('oMsg').textContent='';}
     catch(e){if(prevState)CHK[code]=prevState;else delete CHK[code];render();$('oMsg').className='msg err';$('oMsg').textContent=e.code==='invalid_argument'?'مش مسموح لك تعدّل (صلاحية مشاهدة بس)':'مااتحفظش: '+(e.message||e.code);}});}
 
@@ -509,20 +514,21 @@ function renderNotes(st,days,ms){const box=$('notes');if(!FULL||!B||!ITEMS.size|
   dps.forEach(g=>{if(miss[g].length)N.push(['bad',`شيت ${DEPT[g]} مترفعش ${miss[g].length===1?'يوم':'أيام'}: ${miss[g].slice(-10).join('، ')}${miss[g].length>10?' …':''}`]);});
   const tdm=dps.filter(g=>!has[g].has(td));if(tdm.length)N.push(['warn',`شيت النهارده (${td}) لسه مترفعش: ${tdm.map(g=>DEPT[g]).join(' و ')}`]);
   // 3) stock now vs the stock at the start of the month
-  if(MON.b0&&MON.b0.size){let s0=0;MON.b0.forEach((b,c)=>{if(b>0)s0+=b*pPrice(c);});const dv=st-s0,pc=s0?dv/s0*100:0;
-    N.push([Math.abs(pc)<1?'good':dv>0?'warn':'bad',`المخزون ${dv>=0?'زاد':'قل'} ${f(Math.abs(dv))} (${Math.abs(pc).toFixed(1)}%) عن أول الشهر: كان ${f(s0)} ودلوقتي ${f(st)} (بسعر الجمهور)`]);}
+  if(MON.b0&&MON.b0.size){let s0=0,c0=0,c1=0;MON.b0.forEach((b,c)=>{if(b>0){s0+=b*pPrice(c);c0+=b*((itemOf(c)||{}).cost||0);}});ITEMS.forEach((it,c)=>{const b=BAL.get(c)||0;if(b>0)c1+=b*(it.cost||0);});const dv=st-s0,pc=s0?dv/s0*100:0;
+    N.push([Math.abs(pc)<1?'good':dv>0?'warn':'bad',`المخزون ${dv>=0?'زاد':'قل'} ${f(Math.abs(dv))} (${Math.abs(pc).toFixed(1)}%) عن أول الشهر: كان ${f(s0)} ودلوقتي ${f(st)} (بسعر الجمهور) · بالتكلفة: كان ${f(c0)} ودلوقتي ${f(c1)}`]);}
   const bad=N.filter(x=>x[0]==='bad').length;
   $('notesH').textContent=`ملاحظات على الشغل (${N.length})`+(bad?` · ${bad} محتاجة انتباه`:'');
   $('notesL').innerHTML=N.map(([k,t])=>`<li class="${k}">${esc(t)}</li>`).join('')||'<li>مفيش ملاحظات</li>';
   if(bad&&!box.dataset.seen){box.open=true;box.dataset.seen=1;}}
 function renderMoney(){const el=$('money');if(!FULL||!B||!ITEMS.size){el.hidden=true;$('notes').hidden=true;return;}el.hidden=false;
   const ld=B.lastDay||today(),ms=ld.slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);
-  let st=0;ITEMS.forEach((it,c)=>{const b=BAL.get(c)||0;if(b>0)st+=b*(it.price||0);});
-  const days=Object.assign({},MON.days);if(B.lastDay)days[B.lastDay]=CHK;let mo=0,td=0;
-  Object.entries(days).forEach(([d,c])=>{if(d<ms)return;Object.entries(c||{}).forEach(([code,x])=>{const v=(x.q||0)*pPrice(code);mo+=v;if(d===B.lastDay)td+=v;});});
+  let st=0,sc=0;ITEMS.forEach((it,c)=>{const b=BAL.get(c)||0;if(b>0){st+=b*(it.price||0);sc+=b*(it.cost||0);}});
+  const days=Object.assign({},MON.days,CHKD);const tds=new Set(Object.values(LD).filter(Boolean));let mo=0,td=0,moc=0,tdc=0;
+  Object.entries(days).forEach(([d,c])=>{if(d<ms)return;Object.entries(c||{}).forEach(([code,x])=>{const v=(x.q||0)*pPrice(code),vc=(x.q||0)*((itemOf(code)||{}).cost||0);mo+=v;moc+=vc;if(tds.has(d)){td+=v;tdc+=vc;}});});
   const mn=new Date(ms+'T00:00:00').toLocaleDateString('ar-EG',{month:'long'});
   renderNotes(st,days,ms);
-  el.innerHTML=`<span>المخزون بسعر الجمهور<b>${nf0.format(st)}</b></span><span>طلبيات ${mn} بسعر الجمهور<b>${MON.busy?'…':nf0.format(mo)}</b></span>${B.lastDay?`<span>منها شيت ${B.lastDay}<b>${nf0.format(td)}</b></span>`:''}`;}
+  const cc=n=>`<small style="font-weight:400;color:var(--mut)"> · تكلفة ${nf0.format(n)}</small>`;
+  el.innerHTML=`<span>المخزون بسعر الجمهور<b>${nf0.format(st)}</b>${cc(sc)}</span><span>طلبيات ${mn} بسعر الجمهور<b>${MON.busy?'…':nf0.format(mo)}</b>${MON.busy?'':cc(moc)}</span>${B.lastDay?`<span>منها آخر شيت<b>${nf0.format(td)}</b>${cc(tdc)}</span>`:''}`;}
 function render(){compute();remind();renderMoney();
   if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}else if(S.tab==='up')renderUpList();
   $('sub').textContent=B?`${B.name} · ${ITEMS.size?nf0.format(ITEMS.size)+' صنف':'لسه متعملش إعداد'}`:'صيدليات محمد وعبدالرحمن';}
