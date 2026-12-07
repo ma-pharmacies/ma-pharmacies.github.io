@@ -388,10 +388,10 @@ const inOrder=(r,st)=>st[grp(r.it)];
 const itemOf=c=>ITEMS.get(c)??ITEMS.get(+c)??ITEMS.get(String(c));
 const dayOf=c=>{const it=itemOf(c);return LD[it?grp(it):'med']||B?.lastDay||null;};
 function mergeChk(){const pick=(src,days)=>{const o={};['med','cos'].forEach(g=>{const c=src[days[g]]||{};Object.keys(c).forEach(k=>{const it=itemOf(k);if((it?grp(it):'med')===g)o[k]=c[k];});});return o;};CHK=pick(CHKD,LD);CHKY=pick(CHKYD,PD);}
-function yInfo(){if(!B?.lastDay)return null;const sold=new Map(),pb=new Map();
-  ['med','cos'].forEach(g=>{const on=d=>!d.h&&(d.dept===g||d.dept==='all');DAYS.filter(d=>on(d)&&d.date===LD[g]).forEach(d=>d.m.forEach((v,c)=>sold.set(c,(sold.get(c)||0)+v)));DAYS.filter(d=>on(d)&&d.date===PD[g]).forEach(d=>d.bal&&d.bal.forEach((v,c)=>pb.set(c,v)));});return{sold,pb};}
-// ordered on the previous sheet of its department, sold again in this sheet, and the stock didn't come in (balance + today's sales not above the previous balance)
-function yTag(r,k,Y){const y=CHKY[r.it.code];if(!y||k||!Y)return'';const sd=Y.sold.get(r.it.code)||0;if(sd<=0)return'';if(Y.pb.has(r.it.code)&&r.bal+sd>Y.pb.get(r.it.code)+1e-9)return'';return'<span class="tag t-yest">اتطلب امبارح ولسه موصلش</span>';}
+function yInfo(){if(!B?.lastDay)return null;const sold=new Map(),pb=new Map(),ps=new Map();
+  ['med','cos'].forEach(g=>{const on=d=>!d.h&&(d.dept===g||d.dept==='all');DAYS.filter(d=>on(d)&&d.date===LD[g]).forEach(d=>d.m.forEach((v,c)=>sold.set(c,(sold.get(c)||0)+v)));DAYS.filter(d=>on(d)&&d.date===PD[g]).forEach(d=>{d.bal&&d.bal.forEach((v,c)=>pb.set(c,v));d.m.forEach((v,c)=>ps.set(c,(ps.get(c)||0)+v));});});return{sold,pb,ps};}
+// ordered on the previous sheet of its department, and this sheet shows the very same sale and balance for it as that sheet (nothing came in since): any change means stock moved, so no tag
+function yTag(r,k,Y){const y=CHKY[r.it.code];if(!y||k||!Y)return'';const c=r.it.code,sd=Y.sold.get(c)||0;if(sd<=0||!Y.pb.has(c))return'';if(Math.abs(sd-(Y.ps.get(c)||0))>1e-9||Math.abs(r.bal-Y.pb.get(c))>1e-9)return'';return'<span class="tag t-yest">اتطلب امبارح ولسه موصلش</span>';}
 function renderOrder(){const Y=yInfo();
   const q=$('oQ').value.trim().toLowerCase(),hide=$('oHide').checked;const ST=started();
   let L=ROWS.filter(r=>r.need>0&&inDept(r)&&inOrder(r,ST));
