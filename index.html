@@ -326,7 +326,7 @@ function calc(it,R){const fx=FIX.get(it.code);const f=fx!=null?{c:it.C||'reg',t:
   const bal=BAL.has(it.code)?BAL.get(it.code):0;
   // a target under one box (a few days of a slow item): once the stock falls below it, one box is ordered, since less than a box can't be ordered
   // only items that sold in a daily sheet since the stock upload are ordered, so old shortages are not all bought back at once
-  const need=SOLD&&!SOLD.has(it.code)?0:tt>bal+1e-9?(tt<1?1:Math.ceil(tt-bal-1e-9)):0;
+  const need=tt>bal+1e-9?(tt<1?1:Math.ceil(tt-bal-1e-9)):0;
   const keep=Math.max(tt,Math.ceil(it.avg*R.over-1e-9));const extra=c!=='dead'&&bal-keep>=1?Math.floor(bal-keep+1e-9):0;
   return{c,t:tt,big,bigUsed,fixed:!!f.fixed,man:!!f.man,live,bal,need,keep,extra};}
 
@@ -349,7 +349,7 @@ async function loadBranches(){const q=await withTimeout(db.collection('branches'
   sel.innerHTML=BR.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')||'<option value="">لا يوجد فروع</option>';
   if(cur&&BR.some(b=>b.id===cur))sel.value=cur;}
 async function loadBranch(id){
-  if(unsubChk){unsubChk();unsubChk=null;}ITEMS=new Map();BAL=new Map();DAYS=[];CHK={};CHKY={};LD={};PD={};CHKD={};CHKYD={};B=null;
+  if(unsubChk){unsubChk();unsubChk=null;}ITEMS=new Map();BAL=new Map();DAYS=[];CHK={};CHKY={};LD={};PD={};CHKD={};CHKYD={};B=null;MON={key:'',days:{},busy:false,b0:null};
   if(!id){render();return;}try{localStorage.setItem('ord-br',id);}catch(e){}
   setStatus('جاري تحميل بيانات الفرع…');
   const bs=await withTimeout(brRef(id).get());if(!bs.exists){setStatus('الفرع مش موجود','err');return;}B={id,...bs.data()};
@@ -379,7 +379,17 @@ function compute(){const R=rules();ROWS=[];const ld=DAYS[0]?.date;const after=DA
   if(st)for(const d of after){d.m.forEach((v,c)=>{Mq.set(c,(Mq.get(c)||0)+v);if(v>0)Mk.set(c,(Mk.get(c)||0)+1);});}
   for(const it of ITEMS.values()){const r=calc(it,R);let nx=null;
     if(st){const f=target(Object.assign({},it,{isNew:false}),R,st);nx={t:f.c==='dead'?0:f.t,c:f.c,big:f.big,sold:Mq.get(it.code)||0,k:Mk.get(it.code)||0};}
-    ROWS.push(Object.assign(r,{it,nx}));}}
+    ROWS.push(Object.assign(r,{it,nx}));}
+  applyOrderScope(after);}
+// what goes into the daily order: items sold in the latest sheet of their department, plus items that were in an earlier day's order
+// and never got a ✓ (they stay, tagged with their day, until someone ticks them or the stock covers them); old shortages from before the first sheet stay out
+let CARRY=new Map();
+function applyOrderScope(after){CARRY=new Map();const chk=Object.assign({},MON.days,CHKD);const RM=new Map(ROWS.map(r=>[String(r.it.code),r]));
+  const ticked=(code,from)=>Object.keys(chk).some(d=>d>=from&&chk[d]&&(chk[d][code]||chk[d][String(code)]));
+  if(!MON.busy&&MON.key)after.filter(d=>!B.goLive||d.date>=B.goLive).sort((a,b)=>a.date.localeCompare(b.date)).forEach(d=>['med','cos'].forEach(g=>{if(d.date>=(LD[g]||'')||(d.dept!==g&&d.dept!=='all'))return;
+    d.m.forEach((v,c)=>{const r=RM.get(String(c));if(!(v>0)||!r||grp(r.it)!==g||CARRY.has(String(c)))return;const b=d.bal&&d.bal.has(c)?d.bal.get(c):r.bal;
+      if(r.t>b+1e-9&&!ticked(c,d.date))CARRY.set(String(c),d.date);});}));
+  ROWS.forEach(r=>{const k=String(r.it.code);r.carry=null;if(r.need<=0)return;if(SOLD.has(r.it.code))return;if(CARRY.has(k)){r.carry=CARRY.get(k);return;}r.need=0;});}
 function deptBar(id,key){if(LOCK){$(id).innerHTML=`<span class="chip on">${DEPT[LOCK]}</span>`;return;}const cnt={all:0};ROWS.forEach(r=>{cnt.all++;cnt[r.it.dept]=(cnt[r.it.dept]||0)+1;});
   $(id).innerHTML=['all','med','cos','sup','unk'].filter(k=>k==='all'||cnt[k]).map(k=>`<button class="chip ${S.dept===k?'on':''}" data-d="${k}">${k==='all'?'كل الأقسام':DEPT[k]}</button>`).join('');
   $(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{S.dept=b.dataset.d;if(!FULL)try{localStorage.setItem('ord-dept',S.dept);}catch(e){}render();});}
@@ -394,6 +404,7 @@ function mergeChk(){const pick=(src,days)=>{const o={};['med','cos'].forEach(g=>
 function yInfo(){if(!B?.lastDay)return null;const sold=new Map(),pb=new Map(),ps=new Map();
   ['med','cos'].forEach(g=>{const on=d=>!d.h&&(d.dept===g||d.dept==='all');DAYS.filter(d=>on(d)&&d.date===LD[g]).forEach(d=>d.m.forEach((v,c)=>sold.set(c,(sold.get(c)||0)+v)));DAYS.filter(d=>on(d)&&d.date===PD[g]).forEach(d=>{d.bal&&d.bal.forEach((v,c)=>pb.set(c,v));d.m.forEach((v,c)=>ps.set(c,(ps.get(c)||0)+v));});});return{sold,pb,ps};}
 // ordered on the previous sheet of its department, and this sheet shows the very same sale and balance for it as that sheet (nothing came in since): any change means stock moved, so no tag
+const cTag=r=>r.carry?` <span class="tag t-yest" title="ظهر في طلب يوم ${r.carry} ومحدش علّم عليه">من ${+r.carry.slice(8)}/${+r.carry.slice(5,7)}</span>`:'';
 function yTag(r,k,Y){const y=CHKY[r.it.code];if(!y||k||!Y)return'';const c=r.it.code,sd=Y.sold.get(c)||0;if(sd<=0||!Y.pb.has(c))return'';if(Math.abs(sd-(Y.ps.get(c)||0))>1e-9||Math.abs(r.bal-Y.pb.get(c))>1e-9)return'';return'<span class="tag t-yest">اتطلب امبارح ولسه موصلش</span>';}
 // per sheet day and department: items in that day's sheet, how many needed ordering then, how many got ✓, and which were left
 function renderDayRep(){const box=$('oRep');if(!FULL||!B){box.hidden=true;return;}const ms=(B.lastDay||today()).slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);
@@ -402,7 +413,7 @@ function renderDayRep(){const box=$('oRep');if(!FULL||!B){box.hidden=true;return
     const c=chk[d.date]||{};let up=0,need=0,done=0;const left=[];
     d.m.forEach((v,code)=>{const it=itemOf(code);if(!(v>0)||(it?grp(it):'med')!==g)return;up++;const r=RM.get(code)||RM.get(it&&it.code);if(!r)return;
       const b=d.bal&&d.bal.has(code)?d.bal.get(code):r.bal,tt=r.t,q=tt>b+1e-9?(tt<1?1:Math.ceil(tt-b-1e-9)):0;
-      if(q>0){need++;if(c[code]||c[String(code)])done++;else left.push(`${r.it.name} (${fq(q)})`);}});
+      if(q>0){need++;if(Object.keys(chk).some(dd=>dd>=d.date&&chk[dd]&&(chk[dd][code]||chk[dd][String(code)])))done++;else left.push(`${r.it.name} (${fq(q)})`);}});
     out.push({date:d.date,g,up,need,done,left});}));
   out.sort((a,b)=>b.date.localeCompare(a.date)||a.g.localeCompare(b.g));box.hidden=!out.length;
   $('oRepB').innerHTML=`<table><thead><tr><th>اليوم</th><th>القسم</th><th class="n">اترفع في الشيت</th><th class="n">كان محتاج يتطلب</th><th class="n">اتطلب ✓</th><th class="n">ما اتطلبش</th><th></th></tr></thead><tbody>${out.map(x=>`<tr><td>${x.date}</td><td>${DEPT[x.g]}</td><td class="n">${nf0.format(x.up)}</td><td class="n">${nf0.format(x.need)}</td><td class="n" style="color:var(--green)">${nf0.format(x.done)}</td><td class="n" style="color:${x.left.length?'var(--red)':'inherit'}">${nf0.format(x.left.length)}</td><td>${x.left.length?`<details><summary>الأصناف</summary><small>${x.left.map(esc).join('، ')}</small></details>`:''}</td></tr>`).join('')}</tbody></table>`;}
@@ -425,13 +436,13 @@ function renderOrder(){renderDayRep();const Y=yInfo();
   // purchasing sees only the item, its average monthly sales and the quantity to order
   if(!FULL){$('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th class="n">المطلوب</th></tr></thead><tbody>`+
     (V.slice(0,sh).map(r=>{const k=CHK[r.it.code],y=CHKY[r.it.code];return`<tr class="${k?'done':''}"><td class="tick"><input type="checkbox" data-code="${esc(r.it.code)}" data-q="${r.need}" ${k?'checked':''} aria-label="اتطلب"></td>
-      <td class="nm">${esc(r.it.name)}${yTag(r,k,Y)?' '+yTag(r,k,Y):''}</td><td class="n q">${fq(r.need)}</td></tr>`;}).join('')||`<tr><td colspan="3" class="empty">${!B?'مفيش فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب'}</td></tr>`)+'</tbody>';
+      <td class="nm">${esc(r.it.name)}${yTag(r,k,Y)?' '+yTag(r,k,Y):''}${cTag(r)}</td><td class="n q">${fq(r.need)}</td></tr>`;}).join('')||`<tr><td colspan="3" class="empty">${!B?'مفيش فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب'}</td></tr>`)+'</tbody>';
     $('oMore').hidden=V.length<=sh;$('oMore').onclick=()=>{S.show.o+=400;render();};$('oTbl').querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>toggle(cb));return;}
   $('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th>القسم</th><th>النوع</th><th class="n">بيع/شهر</th><th class="n">أكبر بيعة</th><th class="n">المطلوب</th><th class="n">الرصيد</th><th class="n">يتطلب</th><th></th></tr></thead><tbody>`+
     (V.slice(0,sh).map(r=>{const k=CHK[r.it.code],y=CHKY[r.it.code];return`<tr class="${k?'done':''}"><td class="tick"><input type="checkbox" data-code="${esc(r.it.code)}" data-q="${r.need}" ${k?'checked':''} aria-label="اتطلب"></td>
       <td class="nm">${esc(r.it.name)} <small style="color:var(--mut)">${esc(r.it.code)}</small></td><td>${DEPT[r.it.dept]||''}</td><td><span class="tag ${CLS[r.c][1]}">${CLS[r.c][0]}</span></td>
       <td class="n">${nf1.format(r.it.avg*30.4)}</td><td class="n">${r.big?nf1.format(r.big):'–'}</td><td class="n">${nf1.format(r.t)}${r.bigUsed?' <span class="tag t-new" title="المطلوب = أكبر بيعة">أكبر بيعة</span>':''}</td><td class="n">${nf1.format(r.bal)}</td><td class="n q">${fq(r.need)}</td>
-      <td>${yTag(r,k,Y)}${r.live==='rare'?' <span class="tag t-rare" title="اتباع مرتين الشهر ده أو في آخر شهرين ورا بعض">اتحول نادر</span>':r.live?' <span class="tag t-reg" title="اتباع منه علبتين الشهر ده أو علبة كل شهر في آخر شهرين">اتحول عادي</span>':''}${r.man?' <span class="tag t-new">يدوي</span>':''}</td></tr>`;}).join('')||`<tr><td colspan="10" class="empty">${!B?'اختار فرع أو ضيف فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب هنا'}</td></tr>`)+'</tbody>';
+      <td>${yTag(r,k,Y)}${cTag(r)}${r.live==='rare'?' <span class="tag t-rare" title="اتباع مرتين الشهر ده أو في آخر شهرين ورا بعض">اتحول نادر</span>':r.live?' <span class="tag t-reg" title="اتباع منه علبتين الشهر ده أو علبة كل شهر في آخر شهرين">اتحول عادي</span>':''}${r.man?' <span class="tag t-new">يدوي</span>':''}</td></tr>`;}).join('')||`<tr><td colspan="10" class="empty">${!B?'اختار فرع أو ضيف فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب هنا'}</td></tr>`)+'</tbody>';
   $('oMore').hidden=V.length<=sh;$('oMore').onclick=()=>{S.show.o+=400;render();};
   $('oTbl').querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>toggle(cb));
 }
@@ -518,7 +529,7 @@ function remind(){const el=$('remind');const ref=B?(B.refAt||B.setupAt):null;
 // two figures always on top for the admin: stock at the public price, and orders made this month at the public price
 let MON={key:'',days:{},busy:false};
 const pPrice=c=>{const it=ITEMS.get(c)||ITEMS.get(+c)||ITEMS.get(String(c));return it?(it.price||0):0;};
-async function loadMonth(key,id,ms){MON={key,days:{},busy:true,b0:null};try{const b=await withTimeout(brRef(id).collection('bal0').get(),30000);if(MON.key!==key)return;const m=new Map();b.docs.forEach(d=>(d.data().rows||[]).forEach(r=>m.set(r[0],r[1])));MON.b0=m;}catch(e){}try{const q=await withTimeout(brRef(id).collection('checks').where('date','>=',ms).get(),30000);if(MON.key!==key)return;q.docs.forEach(d=>{const x=d.data();MON.days[x.date||d.id]=x.c||{};});}catch(e){}MON.busy=false;if(MON.key===key){renderMoney();if(S.tab==='order')renderDayRep();}}
+async function loadMonth(key,id,ms){MON={key,days:{},busy:true,b0:null};try{const b=await withTimeout(brRef(id).collection('bal0').get(),30000);if(MON.key!==key)return;const m=new Map();b.docs.forEach(d=>(d.data().rows||[]).forEach(r=>m.set(r[0],r[1])));MON.b0=m;}catch(e){}try{const q=await withTimeout(brRef(id).collection('checks').where('date','>=',ms).get(),30000);if(MON.key!==key)return;q.docs.forEach(d=>{const x=d.data();MON.days[x.date||d.id]=x.c||{};});}catch(e){}MON.busy=false;if(MON.key===key)render();}
 // work notes for the admin: orders worth more than the sales, daily sheets not uploaded, stock change since the start of the month
 function renderNotes(st,days,ms){const box=$('notes');if(!FULL||!B||!ITEMS.size||MON.busy){box.hidden=true;return;}box.hidden=false;const N=[];const f=n=>nf0.format(Math.round(n));
   const ref=B.refAt||B.setupAt||ms,from=ref>ms?ref:ms;
@@ -550,7 +561,7 @@ function renderMoney(){const el=$('money');if(!FULL||!B||!ITEMS.size){el.hidden=
   renderNotes(st,days,ms);
   const cc=n=>`<small style="font-weight:400;color:var(--mut)"> · تكلفة ${nf0.format(n)}</small>`;
   el.innerHTML=`<span>المخزون بسعر الجمهور<b>${nf0.format(st)}</b>${cc(sc)}</span><span>طلبيات ${mn} بسعر الجمهور<b>${MON.busy?'…':nf0.format(mo)}</b>${MON.busy?'':cc(moc)}</span>${B.lastDay?`<span>منها آخر شيت<b>${nf0.format(td)}</b>${cc(tdc)}</span>`:''}`;}
-function render(){compute();remind();renderMoney();
+function render(){if(B){const ms=(B.lastDay||today()).slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);}compute();remind();renderMoney();
   if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}else if(S.tab==='up')renderUpList();
   $('sub').textContent=B?`${B.name} · ${ITEMS.size?nf0.format(ITEMS.size)+' صنف':'لسه متعملش إعداد'}`:'صيدليات محمد وعبدالرحمن';}
 
