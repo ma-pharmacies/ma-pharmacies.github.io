@@ -370,7 +370,8 @@ async function loadBranch(id){
 let ROWS=[],NX={days:0};
 // running preview of next month's reference: what the monthly update would fix if it ran on the latest sheet
 function compute(){const R=rules();ROWS=[];const ld=DAYS[0]?.date;const after=DAYS.filter(d=>!d.h&&d.date>(B?.refAt||B?.setupAt||'9'));
-  SOLD=new Set();after.forEach(d=>{if(B&&B.goLive&&d.date<B.goLive)return;d.m.forEach((v,c)=>{if(v>0)SOLD.add(c);});});
+  // only items sold in the latest sheet of their department are ordered (an item not in today's sales sheet doesn't appear)
+  SOLD=new Set();after.forEach(d=>{['med','cos'].forEach(g=>{if(d.date!==LD[g]||(d.dept!==g&&d.dept!=='all'))return;d.m.forEach((v,c)=>{const it=itemOf(c);if(v>0&&(!it||grp(it)===g))SOLD.add(c);});});});
   NX={days:new Set(after.map(d=>d.date)).size,from:after.length?after[after.length-1].date:null,to:after[0]?.date||null};
   const st=NX.days&&ld?stats(ld):null;const mon=st?addDays(ld,-30):null;const Mq=new Map(),Mk=new Map();
   if(st)for(const d of after){d.m.forEach((v,c)=>{Mq.set(c,(Mq.get(c)||0)+v);if(v>0)Mk.set(c,(Mk.get(c)||0)+1);});}
@@ -406,7 +407,7 @@ function renderOrder(){const Y=yInfo();
   const val=L.reduce((s,r)=>s+r.need*(r.it.cost||r.it.price*.73),0);
   $('oK').innerHTML=`<div class="kpi"><b>${nf0.format(L.length)}</b><span>صنف محتاج يتطلب</span></div><div class="kpi"><b>${nf0.format(L.length-done)}</b><span>لسه متطلبش</span></div><div class="kpi"><b style="color:var(--green)">${nf0.format(done)}</b><span>اتطلب النهارده ✓</span></div>`+(FULL?`<div class="kpi"><b>${nf0.format(val)}</b><span>قيمة الطلب التقريبية (تكلفة)</span></div>`:'');
   $('oT').textContent=B?`الطلب اليومي · ${B.name}${B.lastDay?' · شيت '+(LD.med===LD.cos?LD.med:[LD.med&&'أدوية '+LD.med,LD.cos&&'مستحضرات '+LD.cos].filter(Boolean).join(' · ')):''}`:'الطلب اليومي';
-  $('oP').textContent=!B?'':!ST.med&&!ST.cos?'لسه مفيش شيت يومي اترفع بعد رفع المخزون.':`المطلوب ثابت للشهر (اتحدد ${B.refAt||B.setupAt||''}). بيطلع بس الأصناف اللي اتباعت في الشيتات اليومية، والكمية = المطلوب − الرصيد في آخر شيت. علّم ✓ على الصنف لما يتطلب، واللي متعلّمش عليه بيفضل لطلب بكرة.`+(!ST.med?' (الأدوية هتظهر أول ما شيت الأدوية يترفع)':!ST.cos?' (المستحضرات هتظهر أول ما شيت المستحضرات يترفع)':'');
+  $('oP').textContent=!B?'':!ST.med&&!ST.cos?'لسه مفيش شيت يومي اترفع بعد رفع المخزون.':`المطلوب ثابت للشهر (اتحدد ${B.refAt||B.setupAt||''}). بيطلع بس الأصناف اللي اتباعت في آخر شيت بيع لقسمها، والكمية = المطلوب − الرصيد في آخر شيت. علّم ✓ على الصنف لما يتطلب، واللي متعلّمش عليه بيفضل لطلب بكرة.`+(!ST.med?' (الأدوية هتظهر أول ما شيت الأدوية يترفع)':!ST.cos?' (المستحضرات هتظهر أول ما شيت المستحضرات يترفع)':'');
   const sh=S.show.o;
   // purchasing sees only the item, its average monthly sales and the quantity to order
   if(!FULL){$('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th class="n">المطلوب</th></tr></thead><tbody>`+
