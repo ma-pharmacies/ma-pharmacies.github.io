@@ -82,6 +82,7 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
   <nav class="tabs" id="tabs">
     <button data-t="order" class="on">الطلب اليومي</button>
     <button data-t="dead">الراكد</button>
+    <button data-t="exp">الإكسبير</button>
     <button data-t="over">الزيادة</button>
     <button data-t="tot">الإجماليات</button>
     <button data-t="up">رفع الشيت اليومي</button>
@@ -116,6 +117,13 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
     <div class="card"><h2>الأصناف الراكدة</h2><p>مفيش منها بيع خالص في الفترة، ومحتاجة تتحوّل لفرع تاني أو ترجع للمورد وتتشال من الرصيد.</p>
       <div class="bar" id="dDept"></div><div class="bar"><input class="srch" id="dQ" placeholder="بحث" aria-label="بحث"><button class="btn sec" id="dXls">تحميل Excel</button></div>
       <div class="scroll"><table id="dTbl"></table></div><button class="btn sec more" id="dMore" hidden>عرض المزيد</button></div>
+  </section>
+
+  <section data-v="exp" hidden>
+    <div class="kpis" id="xK"></div>
+    <div class="card"><h2>الإكسبير</h2><p id="xP">الأصناف المنتهية، واللي هتنتهي قبل ما تلحق تتباع بمعدل بيعها (خلال سنة). الصلاحية من ملفات مخزون أول الشهر، والرصيد بعد خصم اللي اتباع من ساعتها (الأقدم يتباع الأول).</p>
+      <div class="bar" id="xDept"></div><div class="bar" id="xWin"></div><div class="bar"><input class="srch" id="xQ" placeholder="بحث" aria-label="بحث"><button class="btn sec" id="xXls">تحميل Excel</button><span class="msg" id="xMsg"></span></div>
+      <div class="scroll"><table id="xTbl"></table></div></div>
   </section>
 
   <section data-v="over" hidden>
@@ -176,6 +184,7 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
       <div class="file" style="margin-top:8px"><b>مبيعات الأدوية التفصيلية (أول مرة بس)</b><input type="file" id="fDMed" accept=".xlsx,.xls,.csv"><span class="msg" id="fDMedM"></span></div>
       <div class="file" style="margin-top:8px"><b>مبيعات المستحضرات التفصيلية (أول مرة بس)</b><input type="file" id="fDCos" accept=".xlsx,.xls,.csv"><span class="msg" id="fDCosM"></span></div>
       <div class="grid2" style="margin-top:10px"><label class="f">تاريخ المخزون<input type="date" id="sAsof"></label></div>
+      <div class="bar" style="margin-top:8px"><button class="btn sec" id="sExp">حفظ تواريخ الصلاحية بس (من الملفين اللي فوق)</button><span class="msg" id="sExpM"></span></div>
       <div class="bar" style="margin-top:10px"><button class="btn" id="sRun" disabled>حساب وحفظ</button><button class="btn sec" id="sKit">تحميل ملف التجهيز</button><span class="msg" id="sMsg"></span></div>
       <div class="prog" id="sProg" hidden><i></i></div>
       <div class="note">الخدمات (cash pound، خدمة التوصيل، service، الغيار والجروح) مش بتتحسب. ملف التجهيز فيه 3 شيتات: الأصناف اللي تتطلب (المصفّر الأول)، والراكد، والزيادة اللي تتشال.</div>
@@ -562,7 +571,7 @@ function renderMoney(){const el=$('money');if(!FULL||!B||!ITEMS.size){el.hidden=
   const cc=n=>`<small style="font-weight:400;color:var(--mut)"> · تكلفة ${nf0.format(n)}</small>`;
   el.innerHTML=`<span>المخزون بسعر الجمهور<b>${nf0.format(st)}</b>${cc(sc)}</span><span>طلبيات ${mn} بسعر الجمهور<b>${MON.busy?'…':nf0.format(mo)}</b>${MON.busy?'':cc(moc)}</span>${B.lastDay?`<span>منها آخر شيت<b>${nf0.format(td)}</b>${cc(tdc)}</span>`:''}`;}
 function render(){if(B){const ms=(B.lastDay||today()).slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);}compute();remind();renderMoney();
-  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}else if(S.tab==='up')renderUpList();
+  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='exp'){deptBar('xDept');renderExp();}else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}else if(S.tab==='up')renderUpList();
   $('sub').textContent=B?`${B.name} · ${ITEMS.size?nf0.format(ITEMS.size)+' صنف':'لسه متعملش إعداد'}`:'صيدليات محمد وعبدالرحمن';}
 
 /* ---------- reading Pharma Pro sheets ---------- */
@@ -573,6 +582,41 @@ function col(H,names,not){const h=H.map(norm);for(const n of names){const i=h.fi
 function parseStock(a){const H=a[0]||[];const C={code:col(H,['كود الصنف','الكود','code']),name:col(H,['اسم الصنف','item']),q:col(H,['الكمية','qty'],['المباعه','المباعة']),cp:col(H,['سعر التكلفة','cost']),sp:col(H,['سعر البيع','price'])};
   if(C.code<0||C.q<0)throw new Error('لازم يبقى فيه عمود كود الصنف والكمية');const m=new Map();
   a.slice(1).forEach(r=>{if(!r||r[C.code]==null)return;const c=r[C.code];const x=m.get(c)||{code:c,name:String(r[C.name]??'').trim(),q:0,cp:0,sp:0};x.q+=num(r[C.q])||0;if(C.cp>=0&&num(r[C.cp]))x.cp=num(r[C.cp]);if(C.sp>=0&&num(r[C.sp]))x.sp=num(r[C.sp]);m.set(c,x);});return m;}
+// expiry batches from the stock files: code -> [[YYYY-MM, qty], …]
+function parseExp(a,m){const H=a[0]||[];const C={code:col(H,['كود الصنف','الكود','code']),q:col(H,['الكمية','qty'],['المباعه','المباعة']),e:col(H,['تاريخ الصلاحية','الصلاحية','expiry','exp'])};
+  if(C.code<0||C.q<0||C.e<0)throw new Error('لازم يبقى فيه أعمدة كود الصنف والكمية وتاريخ الصلاحية');
+  a.slice(1).forEach(r=>{if(!r||r[C.code]==null)return;const q=num(r[C.q])||0;if(q<=0)return;let e=r[C.e],ym=null;
+    if(e instanceof Date&&!isNaN(e))ym=e.getFullYear()+'-'+String(e.getMonth()+1).padStart(2,'0');
+    else if(typeof e==='number'&&e>20000){const d=new Date(Math.round((e-25569)*864e5));ym=d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0');}
+    else if(e){const t=String(e).trim();let x=t.match(/^(\d{4})[-\/](\d{1,2})/);if(x)ym=x[1]+'-'+x[2].padStart(2,'0');else{x=t.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);if(x)ym=x[3]+'-'+x[2].padStart(2,'0');else{x=t.match(/^(\d{1,2})[-\/](\d{4})/);if(x)ym=x[2]+'-'+x[1].padStart(2,'0');}}}
+    if(!ym)return;const c=r[C.code];const L=m.get(c)||[];const z=L.find(b=>b[0]===ym);if(z)z[1]+=q;else L.push([ym,q]);m.set(c,L);});return m;}
+async function saveExp(asof){const fs=[$('fMed').files[0],$('fCos').files[0]].filter(Boolean);if(!fs.length)throw new Error('اختار ملف المخزون فوق الأول');const m=new Map();
+  for(const f of fs)parseExp(await readSheet(f),m);const rows=[...m.entries()].map(([c,L])=>[c,L.sort((a,b)=>a[0].localeCompare(b[0]))]);
+  const exp=JSON.stringify(rows);await brRef(B.id).update({exp,expAt:asof||today()});B.exp=exp;B.expAt=asof||today();EXPC=null;return rows.length;}
+$('sExp').onclick=async()=>{if(!B)return;const m=$('sExpM');m.className='msg';m.textContent='جاري الحفظ…';try{const n=await saveExp($('sAsof').value);m.className='msg ok';m.textContent=`اتحفظت الصلاحية لـ ${nf0.format(n)} صنف.`;}catch(e){m.className='msg err';m.textContent=e.message||e.code;}};
+let EXPC=null;S.xwin=S.xwin||'all';
+function expRows(){if(!B||!B.exp)return[];const asof=B.expAt||B.refAt||'';const td=lastDate()||today();const RM=new Map(ROWS.map(r=>[String(r.it.code),r]));
+  const sold=new Map();DAYS.forEach(d=>{if(d.h||d.date<=asof)return;d.m.forEach((v,c)=>{if(v>0)sold.set(String(c),(sold.get(String(c))||0)+v);});});
+  const out=[];let rows;try{rows=JSON.parse(B.exp);}catch(e){return[];}
+  rows.forEach(([code,L])=>{const r=RM.get(String(code));if(!r)return;let s=sold.get(String(code))||0;const per=(r.it.avg||0);let ahead=0;
+    L.forEach(([ym,q0])=>{let q=q0;if(s>0){const t=Math.min(s,q);q-=t;s-=t;}if(q<=1e-9)return;
+      const days=Math.round((new Date(+ym.slice(0,4),+ym.slice(5,7),0)-new Date(td+'T00:00:00'))/864e5);// a batch is good to the end of its expiry monthif(days>366){ahead+=q;return;}
+      const can=days<=0?0:Math.max(0,per*days-ahead),risk=days<=0?q:Math.max(0,q-can);ahead+=q;
+      if(risk>1e-9)out.push({r,ym,days,q,can:Math.min(q,can),risk,cost:risk*(r.it.cost||0),price:risk*(r.it.price||0)});});});
+  return out.sort((a,b)=>a.ym.localeCompare(b.ym)||b.cost-a.cost);}
+function renderExp(){if(!B)return;if(!B.exp){$('xK').innerHTML='';$('xWin').innerHTML='';$('xTbl').innerHTML='<tr><td class="empty">مفيش تواريخ صلاحية متسجلة. من «الإعداد والقواعد» اختار ملفين مخزون أول الشهر واضغط «حفظ تواريخ الصلاحية بس».</td></tr>';return;}
+  const A=expRows().filter(x=>inDept(x.r));const W={exp:x=>x.days<=0,m3:x=>x.days>0&&x.days<=92,m6:x=>x.days>92&&x.days<=183,m12:x=>x.days>183};
+  const sum=f=>{const L=A.filter(f);return{n:new Set(L.map(x=>x.r.it.code)).size,c:L.reduce((s,x)=>s+x.cost,0),p:L.reduce((s,x)=>s+x.price,0)};};
+  const k=[['exp','منتهي','var(--red)'],['m3','خلال 3 شهور','var(--red)'],['m6','من 3 لـ 6 شهور','var(--amber)'],['m12','من 6 لـ 12 شهر','inherit']].map(([id,l,c])=>{const v=sum(W[id]);return`<div class="kpi"><b style="color:${c}">${nf0.format(v.c)}</b><span>${l} · ${nf0.format(v.n)} صنف · جمهور ${nf0.format(v.p)}</span></div>`;});
+  $('xK').innerHTML=k.join('');
+  $('xWin').innerHTML=[['all','الكل'],['exp','منتهي'],['m3','خلال 3 شهور'],['m6','3 لـ 6 شهور'],['m12','6 لـ 12 شهر']].map(([id,l])=>`<button class="chip ${S.xwin===id?'on':''}" data-w="${id}">${l} (${id==='all'?A.length:A.filter(W[id]).length})</button>`).join('');
+  $('xWin').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.xwin=b.dataset.w;renderExp();});
+  const q=$('xQ').value.trim().toLowerCase();const V=A.filter(x=>(S.xwin==='all'||W[S.xwin](x))&&matchQ(x.r,q));
+  $('xP').dataset.n=V.length;
+  $('xTbl').innerHTML='<thead><tr><th>الصنف</th><th>القسم</th><th>النوع</th><th>الصلاحية</th><th class="n">الكمية</th><th class="n">هيتباع منها لحد الصلاحية</th><th class="n">في خطر</th><th class="n">التكلفة</th><th class="n">الجمهور</th></tr></thead><tbody>'+
+    (V.slice(0,1500).map(x=>`<tr><td class="nm">${esc(x.r.it.name)} <small style="color:var(--mut)">${esc(x.r.it.code)}</small></td><td>${DEPT[grp(x.r.it)]}</td><td>${CLS[x.r.c]?`<span class="tag ${CLS[x.r.c][1]}">${CLS[x.r.c][0]}</span>`:''}</td><td style="color:${x.days<=0?'var(--red)':'inherit'}">${x.ym.slice(5)}/${x.ym.slice(0,4)}${x.days<=0?' (منتهي)':''}</td><td class="n">${fq(x.q)}</td><td class="n">${fq(+x.can.toFixed(2))}</td><td class="n q">${fq(+x.risk.toFixed(2))}</td><td class="n">${nf0.format(x.cost)}</td><td class="n">${nf0.format(x.price)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">مفيش أصناف في خطر</td></tr>')+'</tbody>';}
+$('xQ').oninput=()=>renderExp();
+$('xXls').onclick=()=>saveXlsx(`اكسبير_${B?.name||''}.xlsx`,[['الكود','الصنف','القسم','النوع','الصلاحية','الكمية','هيتباع لحد الصلاحية','في خطر','التكلفة','الجمهور']].concat(expRows().filter(x=>inDept(x.r)).map(x=>[x.r.it.code,x.r.it.name,DEPT[grp(x.r.it)],CLS[x.r.c]?.[0]||'',x.ym,x.q,+x.can.toFixed(2),+x.risk.toFixed(2),Math.round(x.cost),Math.round(x.price)])));
 function parseSales(a){const H=a[0]||[];const h=H.map(norm);
   let net=h.findIndex(x=>/^بيع /.test(x));const sold=col(H,['الكمية المباعة','الكمية المباعه']),ret=col(H,['كمية المرتجع']);
   let bal=h.findIndex(x=>/^رصيد /.test(x)&&!/كل|اجمالي/.test(x));if(bal<0)bal=col(H,['رصيد المخازن المختارة','الرصيد','الستوك','المخزون','stock','balance'],['اجمالي','إجمالي','كل']);
@@ -638,6 +682,7 @@ $('sRun').onclick=async()=>{if(!B)return;const btn=$('sRun'),msg=$('sMsg'),pg=$(
     await brRef(B.id).update({setupAt:asof,refAt:asof,itemsCount:items.length,split,histFrom:B.histFrom||[...(SET.dMed?[SET.dMed.min]:[]),...(SET.dCos?[SET.dCos.min]:[])].sort()[0]||null});
     const c={};items.forEach(i=>c[i.C]=(c[i.C]||0)+1);
     msg.className='msg ok';msg.textContent=`اتحفظ: ${nf0.format(items.length)} صنف (راننج ${c.run||0} · عادي ${c.reg||0} · نادر ${c.rare||0} · حسب الطلب ${c.req||0} · راكد ${c.dead||0}). الرقم المرجعي اتثبّت لحد رفع المخزون الجاي.`;
+    try{await saveExp($('sAsof').value);}catch(e){}
     for(const k in SET)SET[k]=null;['fMed','fCos','fSup','fDMed','fDCos'].forEach(id=>{$(id).value='';$(id+'M').textContent='';});
     await loadBranch(B.id);S.tab='setup';showTab();$('sMsg').className='msg ok';$('sMsg').textContent=msg.textContent;}
   catch(e){msg.className='msg err';msg.textContent='حصل خطأ: '+(e.message||e.code);}
