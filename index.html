@@ -408,12 +408,12 @@ function renderDayRep(){const box=$('oRep');if(!FULL||!B){box.hidden=true;return
 function renderOrder(){renderDayRep();const Y=yInfo();
   const q=$('oQ').value.trim().toLowerCase(),hide=$('oHide').checked;const ST=started();
   let L=ROWS.filter(r=>r.need>0&&inDept(r)&&inOrder(r,ST));
-  const done=L.filter(r=>CHK[r.it.code]).length;
   const byC={};L.forEach(r=>byC[r.c]=(byC[r.c]||0)+1);
   $('oCls').innerHTML=['all','run','reg','rare','new'].filter(k=>k==='all'||byC[k]).map(k=>`<button class="chip ${S.cls===k?'on':''}" data-c="${k}">${k==='all'?'كل الأنواع':CLS[k][0]} (${k==='all'?L.length:byC[k]})</button>`).join('');
   $('oCls').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.cls=b.dataset.c;render();});
   $('oCls').hidden=!FULL;if(!FULL)S.cls='all';
   if(S.cls!=='all')L=L.filter(r=>r.c===S.cls);
+  const done=L.filter(r=>CHK[r.it.code]).length;// counted after the type filter, so the three numbers always add up
   const V=L.filter(r=>matchQ(r,q)&&(!hide||!CHK[r.it.code]));
   const ord={run:0,reg:1,new:2,rare:3};V.sort((a,b)=>(!!CHK[a.it.code])-(!!CHK[b.it.code])||(a.bal>0)-(b.bal>0)||ord[a.c]-ord[b.c]||b.need*b.it.cost-a.need*a.it.cost);
   const val=L.reduce((s,r)=>s+r.need*(r.it.cost||r.it.price*.73),0);
