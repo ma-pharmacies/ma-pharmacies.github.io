@@ -204,6 +204,9 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
   </section>
 </main>
 
+<div id="brPick" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:9">
+  <div class="card" style="width:min(420px,92vw);text-align:center"><h2>برجاء تحديد المخزن المراد عمل له طلبية</h2><div class="bar" id="brPickL" style="justify-content:center;gap:10px;margin-top:12px"></div></div>
+</div>
 <div id="dlg" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:9">
   <div class="card" style="width:min(420px,92vw)"><h2>إضافة فرع</h2><label class="f">اسم الفرع<input id="dlgName" placeholder="مثلاً: صبري"></label>
     <div class="bar" style="margin-top:12px"><button class="btn" id="dlgOk">إضافة</button><button class="btn sec" id="dlgNo">إلغاء</button></div></div>
@@ -704,8 +707,16 @@ $('sSaveRules').onclick=async()=>{if(!B)return;const R={};Object.keys(DEF).forEa
 /* ---------- daily upload ---------- */
 let UP=null;
 $('uDate').value=today();try{const v=localStorage.getItem('ord-dept');if(v==='med'||v==='cos')$('uDept').value=v;}catch(e){}
+// the daily sheet's file name must carry the store's name (Arabic or Latin, small spelling differences allowed)
+const AR2L={'ب':'b','ت':'t','ث':'t','ج':'g','ح':'h','خ':'k','د':'d','ذ':'z','ر':'r','ز':'z','س':'s','ش':'s','ص':'s','ض':'d','ط':'t','ظ':'z','غ':'g','ف':'f','ق':'k','ك':'k','ل':'l','م':'m','ن':'n','ه':'h'};
+const skel=w=>{w=String(w).toLowerCase().replace(/sh/g,'s').replace(/th/g,'t').replace(/kh/g,'k').replace(/gh/g,'g').replace(/ph/g,'f');let o='';for(const ch of w){let c=AR2L[ch]??ch;c=({c:'k',q:'k',j:'g',v:'f',p:'b',x:'k'})[c]||c;if(/[b-df-hj-np-tv-z]/.test(c)&&c!=='w'&&c!=='y'&&o[o.length-1]!==c)o+=c;}return o;};
+const arN=w=>String(w).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,'');
+function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t;}}return d[b.length];}
+function nameHas(fname,store){const base=String(fname).replace(/\.[^.]+$/,'');if(arN(base).includes(arN(store)))return true;const S=skel(store);if(!S)return false;
+  return base.split(/[^A-Za-z\u0600-\u06FF]+/).filter(Boolean).some(t=>{const T=skel(t);if(!T)return false;if(T===S)return true;if(S.length>=3)return T.includes(S)||lev(T,S)<=1;return T.startsWith(S)&&T.length<=S.length+1;});}
 $('uFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const msg=$('uMsg');msg.textContent='';
-  try{UP=parseSales(await readSheet(f));if(!UP.hasBal)throw new Error('الشيت مفيهوش عمود رصيد الفرع');
+  try{if(B&&!nameHas(f.name,B.name)){const o=BR.find(b=>b.id!==B.id&&nameHas(f.name,b.name));$('uFile').value='';throw new Error(o?`الشيت ده («${f.name}») باين إنه بتاع مخزن ${o.name}، وانت فاتح مخزن ${B.name}. غيّر المخزن من فوق أو اختار الشيت الصح.`:`اسم الشيت لازم يكون فيه اسم المخزن (${B.name}). الشيت ده اسمه «${f.name}»، غيّر اسمه أو اختار الشيت الصح.`);}
+UP=parseSales(await readSheet(f));if(!UP.hasBal)throw new Error('الشيت مفيهوش عمود رصيد الفرع');
     const known=[...UP.m.keys()].filter(c=>ITEMS.has(c)).length,sold=[...UP.m.values()].filter(x=>x.sold>0).length;
     // a sheet that has both medicines and cosmetics is saved as one sheet for both departments
     const gc={med:0,cos:0};[...UP.m.keys()].forEach(c=>{const it=ITEMS.get(c);if(it)gc[grp(it)]++;});const mixed=gc.med>0&&gc.cos>0;
@@ -791,7 +802,10 @@ $('dlgOk').onclick=async()=>{const name=$('dlgName').value.trim();if(!name)retur
   try{if(user){OWNER=!!(await user.isOwner());FULL=OWNER||!!(await user.canEdit?.());}else{OWNER=FULL=false;}}catch(e){}
   CANDEL=FULL;try{const a=user&&user.acc&&user.acc();if(!FULL&&a&&(a.dept==='med'||a.dept==='cos'))LOCK=a.dept;if(a&&a.del)CANDEL=true;}catch(e){}
   applyRole();if(FULL)S.dept='all';
-  try{await loadBranches();if(!BR.length){setStatus('ابدأ بإضافة فرع (زرار + فرع فوق)، وبعدها الإعداد الأول.');render();return;}await loadBranch($('brSel').value);}
+  try{await loadBranches();if(!BR.length){setStatus('ابدأ بإضافة فرع (زرار + فرع فوق)، وبعدها الإعداد الأول.');render();return;}
+    // every time the app opens with more than one store, ask which store the order is for
+    if(BR.length>1){const id=await new Promise(res=>{$('brPickL').innerHTML=BR.map(b=>`<button class="btn" data-id="${esc(b.id)}" style="min-width:120px;font-size:18px">${esc(b.name)}</button>`).join('');$('brPickL').querySelectorAll('button').forEach(x=>x.onclick=()=>{$('brPick').hidden=true;res(x.dataset.id);});$('brPick').hidden=false;});$('brSel').value=id;try{localStorage.setItem('ord-br',id);}catch(e){}}
+    await loadBranch($('brSel').value);}
   catch(e){setStatus('مش قادر أوصل للبيانات: '+(e.message||e.code),'err');}})();
 $('sAsof').value=today();
 showTab();
