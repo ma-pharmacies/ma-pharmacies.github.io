@@ -656,6 +656,7 @@ async function saveExp(asof){const fs=[$('fMed').files[0],$('fCos').files[0]].fi
   const exp=JSON.stringify(rows);await brRef(B.id).update({exp,expAt:asof||today()});B.exp=exp;B.expAt=asof||today();EXPC=null;return rows.length;}
 $('sExp').onclick=async()=>{if(!B)return;const m=$('sExpM');m.className='msg';m.textContent='جاري الحفظ…';try{const n=await saveExp($('sAsof').value);m.className='msg ok';m.textContent=`اتحفظت الصلاحية لـ ${nf0.format(n)} صنف.`;}catch(e){m.className='msg err';m.textContent=e.message||e.code;}};
 let EXPC=null;S.xwin=S.xwin||'all';
+const EXPW={all:()=>true,exp:x=>x.days<=0,m3:x=>x.days>0&&x.days<=92,m6:x=>x.days>92&&x.days<=183,m12:x=>x.days>183},EXPN={all:'الكل',exp:'منتهي',m3:'خلال 3 شهور',m6:'من 3 لـ 6 شهور',m12:'من 6 لـ 12 شهر'};
 function expRows(){if(!B||!B.exp)return[];const asof=B.expAt||B.refAt||'';const td=lastDate()||today();const RM=new Map(ROWS.map(r=>[String(r.it.code),r]));
   const sold=new Map();DAYS.forEach(d=>{if(d.h||d.date<=asof)return;d.m.forEach((v,c)=>{if(v>0)sold.set(String(c),(sold.get(String(c))||0)+v);});});
   const out=[];let rows;try{rows=JSON.parse(B.exp);}catch(e){return[];}
@@ -666,18 +667,20 @@ function expRows(){if(!B||!B.exp)return[];const asof=B.expAt||B.refAt||'';const 
       if(risk>1e-9)out.push({r,ym,days,q,can:Math.min(q,can),risk,cost:risk*(r.it.cost||0),price:risk*(r.it.price||0)});});});
   return out.sort((a,b)=>a.ym.localeCompare(b.ym)||b.cost-a.cost);}
 function renderExp(){if(!B)return;if(!B.exp){$('xK').innerHTML='';$('xWin').innerHTML='';$('xTbl').innerHTML='<tr><td class="empty">مفيش تواريخ صلاحية متسجلة. من «الإعداد والقواعد» اختار ملفين مخزون أول الشهر واضغط «حفظ تواريخ الصلاحية بس».</td></tr>';return;}
-  const A=expRows().filter(x=>inDept(x.r));const W={exp:x=>x.days<=0,m3:x=>x.days>0&&x.days<=92,m6:x=>x.days>92&&x.days<=183,m12:x=>x.days>183};
+  const A=expRows().filter(x=>inDept(x.r));const W=EXPW;
   const sum=f=>{const L=A.filter(f);return{n:new Set(L.map(x=>x.r.it.code)).size,c:L.reduce((s,x)=>s+x.cost,0),p:L.reduce((s,x)=>s+x.price,0)};};
   const k=[['exp','منتهي','var(--red)'],['m3','خلال 3 شهور','var(--red)'],['m6','من 3 لـ 6 شهور','var(--amber)'],['m12','من 6 لـ 12 شهر','inherit']].map(([id,l,c])=>{const v=sum(W[id]);return`<div class="kpi"><b style="color:${c}">${nf0.format(v.c)}</b><span>${l} · ${nf0.format(v.n)} صنف · جمهور ${nf0.format(v.p)}</span></div>`;});
   $('xK').innerHTML=k.join('');
   $('xWin').innerHTML=[['all','الكل'],['exp','منتهي'],['m3','خلال 3 شهور'],['m6','3 لـ 6 شهور'],['m12','6 لـ 12 شهر']].map(([id,l])=>`<button class="chip ${S.xwin===id?'on':''}" data-w="${id}">${l} (${id==='all'?A.length:A.filter(W[id]).length})</button>`).join('');
-  $('xWin').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.xwin=b.dataset.w;renderExp();});
+  $('xWin').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.xwin=b.dataset.w;renderExp();});$('xXls').textContent=`تحميل Excel (${EXPN[S.xwin]})`;
   const q=$('xQ').value.trim().toLowerCase();const V=A.filter(x=>(S.xwin==='all'||W[S.xwin](x))&&matchQ(x.r,q));
   $('xP').dataset.n=V.length;
   $('xTbl').innerHTML='<thead><tr><th>الصنف</th><th>القسم</th><th>النوع</th><th>الصلاحية</th><th class="n">الكمية</th><th class="n">هيتباع منها لحد الصلاحية</th><th class="n">في خطر</th><th class="n">التكلفة</th><th class="n">الجمهور</th></tr></thead><tbody>'+
     (V.slice(0,1500).map(x=>`<tr><td class="nm">${esc(x.r.it.name)} <small style="color:var(--mut)">${esc(x.r.it.code)}</small></td><td>${DEPT[grp(x.r.it)]}</td><td>${CLS[x.r.c]?`<span class="tag ${CLS[x.r.c][1]}">${CLS[x.r.c][0]}</span>`:''}</td><td style="color:${x.days<=0?'var(--red)':'inherit'}">${x.ym.slice(5)}/${x.ym.slice(0,4)}${x.days<=0?' (منتهي)':''}</td><td class="n">${fq(x.q)}</td><td class="n">${fq(+x.can.toFixed(2))}</td><td class="n q">${fq(+x.risk.toFixed(2))}</td><td class="n">${nf0.format(x.cost)}</td><td class="n">${nf0.format(x.price)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">مفيش أصناف في خطر</td></tr>')+'</tbody>';}
 $('xQ').oninput=()=>renderExp();
-$('xXls').onclick=()=>saveXlsx(`اكسبير_${B?.name||''}.xlsx`,[['الكود','الصنف','القسم','النوع','الصلاحية','الكمية','هيتباع لحد الصلاحية','في خطر','التكلفة','الجمهور']].concat(expRows().filter(x=>inDept(x.r)).map(x=>[x.r.it.code,x.r.it.name,DEPT[grp(x.r.it)],CLS[x.r.c]?.[0]||'',x.ym,x.q,+x.can.toFixed(2),+x.risk.toFixed(2),Math.round(x.cost),Math.round(x.price)])));
+// the download follows the period button that's on (and the department and search), named after it
+$('xXls').onclick=()=>{const w=S.xwin||'all',q=$('xQ').value.trim().toLowerCase();const L=expRows().filter(x=>inDept(x.r)&&EXPW[w](x)&&matchQ(x.r,q));
+  saveXlsx(`اكسبير_${B?.name||''}_${EXPN[w].replace(/ /g,'_')}.xlsx`,[['الفترة','الكود','الصنف','القسم','النوع','الصلاحية','الكمية','هيتباع لحد الصلاحية','في خطر','التكلفة','الجمهور']].concat(L.map(x=>[Object.keys(EXPN).find(k=>k!=='all'&&EXPW[k](x))&&EXPN[Object.keys(EXPN).find(k=>k!=='all'&&EXPW[k](x))],x.r.it.code,x.r.it.name,DEPT[grp(x.r.it)],CLS[x.r.c]?.[0]||'',x.ym,x.q,+x.can.toFixed(2),+x.risk.toFixed(2),Math.round(x.cost),Math.round(x.price)])));};
 function parseSales(a){const H=a[0]||[];const h=H.map(norm);
   let net=h.findIndex(x=>/^بيع /.test(x));const sold=col(H,['الكمية المباعة','الكمية المباعه']),ret=col(H,['كمية المرتجع']);
   let bal=h.findIndex(x=>/^رصيد /.test(x)&&!/كل|اجمالي/.test(x));if(bal<0)bal=col(H,['رصيد المخازن المختارة','الرصيد','الستوك','المخزون','stock','balance'],['اجمالي','إجمالي','كل']);
