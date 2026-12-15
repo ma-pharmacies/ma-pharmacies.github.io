@@ -85,6 +85,7 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
     <button data-t="exp">الإكسبير</button>
     <button data-t="over">الزيادة</button>
     <button data-t="tot">الإجماليات</button>
+    <button data-t="tr">التحويلات</button>
     <button data-t="up">رفع الشيت اليومي</button>
     <button data-t="log">سجل الطلبات</button>
     <button data-t="next">مراجعة الشهر</button>
@@ -99,6 +100,7 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
 
   <section data-v="order">
     <div class="kpis" id="oK"></div>
+    <p id="oTr" style="margin:4px 0 8px" hidden></p>
     <details id="oRep" class="notes" hidden><summary>تقرير الأيام: اترفع كام صنف، اتطلب كام، وفاضل كام</summary><div id="oRepB" style="overflow:auto"></div></details>
     <div class="card">
       <h2 id="oT">الطلب اليومي</h2>
@@ -136,6 +138,12 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
   <section data-v="tot" hidden>
     <div class="card"><h2>الإجماليات</h2><p id="tP"></p><div class="bar" style="margin-bottom:10px"><button class="btn sec" id="tSnap">تحميل نسخة للعرض (ملف يتبعت لأي حد)</button><span class="msg" id="tSnapM"></span></div><div class="scroll"><table id="tTbl"></table></div></div>
     <div class="card"><h2>أنواع الأصناف</h2><p>التصنيف من متوسط بيع الصنف في الشهر، والرصيد المطلوب على حسب النوع.</p><div class="scroll"><table id="cTbl"></table></div></div>
+  </section>
+
+  <section data-v="tr" hidden>
+    <div class="card"><h2 id="trT">التحويلات من الفروع التانية</h2><p id="trP" style="color:var(--mut)">أصناف محتاجة تتطلب، وموجود منها راكد أو زيادة في فرع تاني: بتتحوّل من الفرع ده بدل ما تتشرى، وبتتشال من الطلب اليومي. المتاح في الفرع التاني = الراكد كله، أو اللي فوق حد الزيادة. لو المتاح أقل من المطلوب بيتحوّل المتاح بس.</p>
+      <div class="bar" id="trDept"></div><div class="bar"><input class="srch" id="trQ" placeholder="بحث بالاسم أو الكود" aria-label="بحث"><label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="trHide" checked> إخفاء اللي اتعلّم عليه</label><span class="msg" id="trMsg"></span></div>
+      <div id="trL"></div></div>
   </section>
 
   <section data-v="log" hidden>
@@ -386,7 +394,7 @@ async function loadBranch(id){
   if(cur.length){let first=true;const timer=setTimeout(()=>setStatus('العلامات ممكن تكون مش محدّثة (مفيش اتصال)','err'),10000);
     const un=cur.map(d=>brRef(id).collection('checks').doc(d).onSnapshot(s=>{clearTimeout(timer);CHKD[d]=s.exists?(s.data().c||{}):{};mergeChk();render();},e=>{clearTimeout(timer);setStatus('مش قادر أقرا العلامات: '+e.message,'err');}));
     unsubChk=()=>un.forEach(f=>f());}
-  setStatus(null);render();}
+  setStatus(null);render();loadOthers(id);}
 
 /* ---------- order list ---------- */
 let ROWS=[],NX={days:0};
@@ -400,9 +408,39 @@ function compute(){const R=rules();ROWS=[];const ld=DAYS[0]?.date;const after=DA
   for(const it of ITEMS.values()){const r=calc(it,R);let nx=null;
     if(st){const f=target(Object.assign({},it,{isNew:false}),R,st);nx={t:f.c==='dead'?0:f.t,c:f.c,big:f.big,sold:Mq.get(it.code)||0,k:Mk.get(it.code)||0};}
     ROWS.push(Object.assign(r,{it,nx}));}
-  applyOrderScope(after);}
+  applyOrderScope(after);applyTransfers();}
 // what goes into the daily order: items sold in the latest sheet of their department, plus items that were in an earlier day's order
 // and never got a ✓ (they stay, tagged with their day, until someone ticks them or the stock covers them); old shortages from before the first sheet stay out
+// transfers: an item this store must order that another store holds as stagnant stock or surplus is moved from there instead of bought
+// (the whole item leaves the purchase order; only what the other store can spare is moved)
+let OTH=[],OTHK='',TRX=[];
+async function loadOthers(id){OTHK=id;OTH=[];const out=[];for(const b of BR.filter(b=>b.id!==id)){try{
+    const [ii,bb,bd]=await Promise.all([brRef(b.id).collection('items').get(),brRef(b.id).collection('bal').get(),brRef(b.id).get()]);const x=bd.data()||{};
+    const R=Object.assign({},DEF,x.rules||{}),fix=new Map((x.fix||[]).map(f=>[f[0],f[1]])),bal=new Map(),av=new Map();bb.docs.forEach(d=>(d.data().rows||[]).forEach(r=>bal.set(r[0],r[1])));
+    ii.docs.forEach(d=>(d.data().rows||[]).forEach(r=>{const code=r[0],q=bal.get(code)||0;if(q<1-1e-9)return;const T=fix.has(code)?fix.get(code):(r[8]||0);let a=0,why='';
+      if(r[9]==='dead'){a=Math.floor(q+1e-9);why='راكد';}else{const keep=Math.max(T,Math.ceil((r[3]||0)*R.over-1e-9));if(q-keep>=1){a=Math.floor(q-keep+1e-9);why='زيادة';}}
+      if(a>0)av.set(code,{a,why,bal:q});}));out.push({id:b.id,name:b.name,av});}catch(e){}}
+  if(OTHK===id){OTH=out;render();}}
+function applyTransfers(){TRX=[];ROWS.forEach(r=>r.tr=null);const used=new Map();
+  ROWS.forEach(r=>{const k=r.it.code,ck=CHK[k]||CHK[String(k)];
+    if(ck&&ck.tr){r.tr={src:ck.tr,name:ck.trn||'',q:ck.q,why:ck.why||'',need:r.need,done:true};r.need=0;TRX.push(r);return;}
+    if(r.need<=0||ck||r.man)return;let best=null;
+    OTH.forEach(b=>{const x=b.av.get(k);if(!x)return;const left=x.a-(used.get(b.id+'|'+k)||0);if(left>0&&(!best||left>best.left))best={b,x,left};});
+    if(!best)return;const q=Math.min(r.need,best.left);used.set(best.b.id+'|'+k,(used.get(best.b.id+'|'+k)||0)+q);
+    r.tr={src:best.b.id,name:best.b.name,q,why:best.x.why,avail:best.left,obal:best.x.bal,need:r.need};r.need=0;TRX.push(r);});}
+function renderTr(){if(!B)return;$('trT').textContent=`التحويلات لـ ${B.name} من الفروع التانية`;
+  if(BR.length<2){$('trL').innerHTML='<p class="empty">مفيش فروع تانية.</p>';return;}
+  const q=$('trQ').value.trim().toLowerCase(),hide=$('trHide').checked;const L=TRX.filter(r=>inDept(r)&&matchQ(r,q)&&!(hide&&r.tr.done));
+  const G=new Map();L.forEach(r=>{if(!G.has(r.tr.src))G.set(r.tr.src,[]);G.get(r.tr.src).push(r);});
+  const all=TRX.filter(r=>inDept(r)),done=all.filter(r=>r.tr.done).length;
+  $('trMsg').textContent=`${nf0.format(all.length)} صنف · اتعلّم على ${nf0.format(done)} · فاضل ${nf0.format(all.length-done)}`;
+  $('trL').innerHTML=[...G.entries()].map(([src,rows])=>{const nm=rows[0].tr.name||src;return`<div style="margin-top:14px"><div class="bar"><h3 style="margin:0">من ${esc(nm)} ← ${esc(B.name)} <small style="color:var(--mut)">(${rows.length} صنف)</small></h3><button class="btn sec" data-trx="${esc(src)}">تحميل Excel</button></div>
+    <div class="scroll"><table><thead><tr><th>✓</th><th>الصنف</th>${FULL?'<th>القسم</th><th class="n">محتاج</th><th>عند '+esc(nm)+'</th>':''}<th class="n">يتحوّل</th></tr></thead><tbody>${rows.map(r=>{const k=r.it.code,ck=!!r.tr.done;
+      return`<tr class="${ck?'done':''}"><td><input type="checkbox" class="ck" data-code="${esc(k)}" data-q="${r.tr.q}" data-tr="${esc(src)}" data-trn="${esc(nm)}" data-why="${esc(r.tr.why)}" ${ck?'checked':''}></td><td class="nm">${esc(r.it.name)}${FULL?` <small style="color:var(--mut)">${esc(k)}</small>`:''}</td>${FULL?`<td>${DEPT[grp(r.it)]}</td><td class="n">${r.tr.done?'':fq(r.tr.need)}</td><td>${r.tr.done?'':`${esc(r.tr.why)} · رصيد ${fq(r.tr.obal)}`}</td>`:''}<td class="n q">${fq(r.tr.q)}</td></tr>`;}).join('')}</tbody></table></div></div>`;}).join('')||'<p class="empty">مفيش أصناف تتحوّل دلوقتي.</p>';
+  $('trL').querySelectorAll('input.ck').forEach(cb=>cb.onchange=()=>toggle(cb));
+  $('trL').querySelectorAll('[data-trx]').forEach(b=>b.onclick=()=>{const src=b.dataset.trx,rows=TRX.filter(r=>r.tr.src===src&&inDept(r));const nm=rows[0]?.tr.name||'';
+    saveXlsx(`تحويل_من_${nm}_الى_${B.name}_${B.lastDay||today()}.xlsx`,[['الكود','الصنف','الكمية','من فرع','إلى فرع','السبب']].concat(rows.map(r=>[r.it.code,r.it.name,r.tr.q,nm,B.name,r.tr.why])));});}
+$('trQ').oninput=()=>renderTr();$('trHide').onchange=()=>renderTr();
 let CARRY=new Map();
 function applyOrderScope(after){CARRY=new Map();const chk=Object.assign({},MON.days,CHKD);const RM=new Map(ROWS.map(r=>[String(r.it.code),r]));
   const ticked=(code,from)=>Object.keys(chk).some(d=>d>=from&&chk[d]&&(chk[d][code]||chk[d][String(code)]));
@@ -437,7 +475,7 @@ function renderDayRep(){const box=$('oRep');if(!FULL||!B){box.hidden=true;return
     out.push({date:d.date,g,up,need,done,left});}));
   out.sort((a,b)=>b.date.localeCompare(a.date)||a.g.localeCompare(b.g));box.hidden=!out.length;
   $('oRepB').innerHTML=`<table><thead><tr><th>اليوم</th><th>القسم</th><th class="n">اترفع في الشيت</th><th class="n">كان محتاج يتطلب</th><th class="n">اتطلب ✓</th><th class="n">ما اتطلبش</th><th></th></tr></thead><tbody>${out.map(x=>`<tr><td>${x.date}</td><td>${DEPT[x.g]}</td><td class="n">${nf0.format(x.up)}</td><td class="n">${nf0.format(x.need)}</td><td class="n" style="color:var(--green)">${nf0.format(x.done)}</td><td class="n" style="color:${x.left.length?'var(--red)':'inherit'}">${nf0.format(x.left.length)}</td><td>${x.left.length?`<details><summary>الأصناف</summary><small>${x.left.map(esc).join('، ')}</small></details>`:''}</td></tr>`).join('')}</tbody></table>`;}
-function renderOrder(){renderDayRep();const Y=yInfo();
+function renderOrder(){renderDayRep();{const n=TRX.filter(r=>inDept(r)&&!r.tr.done).length,el=$('oTr');el.hidden=!n;if(n)el.innerHTML=`🔁 <b>${nf0.format(n)} صنف</b> موجودين راكد أو زيادة في فرع تاني، فاتشالوا من الطلب واتنقلوا لتاب <a href="#" id="oTrGo">«التحويلات»</a>.`;const g=$('oTrGo');if(g)g.onclick=e=>{e.preventDefault();S.tab='tr';showTab();};}const Y=yInfo();
   const q=$('oQ').value.trim().toLowerCase(),hide=$('oHide').checked;const ST=started();
   let L=ROWS.filter(r=>r.need>0&&inDept(r)&&inOrder(r,ST));
   const byC={};L.forEach(r=>byC[r.c]=(byC[r.c]||0)+1);
@@ -469,9 +507,10 @@ function renderOrder(){renderDayRep();const Y=yInfo();
 let wq=Promise.resolve();
 function toggle(cb){const code=cb.dataset.code,on=cb.checked;if(!B?.lastDay){cb.checked=!on;$('oMsg').className='msg err';$('oMsg').textContent='ارفع شيت يومي الأول';return;}
   const day=dayOf(code),ref=brRef(B.id).collection('checks').doc(day);const prevState=CHK[code];
-  if(on)CHK[code]={q:+cb.dataset.q,u:me,n:MYNAME,t:Date.now()};else delete CHK[code];{const c=Object.assign({},CHKD[day]||{});if(on)c[code]=CHK[code];else delete c[code];CHKD[day]=c;}render();
+  const ent={q:+cb.dataset.q,u:me,n:MYNAME,t:Date.now()};if(cb.dataset.tr){ent.tr=cb.dataset.tr;ent.trn=cb.dataset.trn||'';ent.why=cb.dataset.why||'';}
+  if(on)CHK[code]=ent;else delete CHK[code];{const c=Object.assign({},CHKD[day]||{});if(on)c[code]=CHK[code];else delete c[code];CHKD[day]=c;}render();
   wq=wq.then(async()=>{try{const s=await ref.get();if(!s.exists)await ref.set({date:day,c:{}});
-      if(on)await ref.update({c:{[code]:{q:+cb.dataset.q,u:me,n:MYNAME,t:Date.now()}}});
+      if(on)await ref.update({c:{[code]:ent}});
       else{const cur=Object.assign({},(await ref.get()).data()?.c||{});delete cur[code];await ref.set({date:day,c:cur});}
       $('oMsg').textContent='';}
     catch(e){if(prevState)CHK[code]=prevState;else delete CHK[code];render();$('oMsg').className='msg err';$('oMsg').textContent=e.code==='invalid_argument'?'مش مسموح لك تعدّل (صلاحية مشاهدة بس)':'مااتحفظش: '+(e.message||e.code);}});}
@@ -502,7 +541,7 @@ function renderNext(){const q=$('nQ').value.trim().toLowerCase(),all=$('nAll').c
   $('nMore').hidden=V.length<=sh;$('nMore').onclick=()=>{S.show.n=sh+400;render();};}
 let LOG=null,LOGB=null;
 async function renderLog(){if(!B){$('gTbl').innerHTML='';return;}if(LOGB!==B.id){LOGB=B.id;LOG=null;$('gMsg').textContent='جاري التحميل…';
-    try{const q=await withTimeout(brRef(B.id).collection('checks').get(),30000);LOG=[];q.docs.forEach(d=>{const x=d.data(),c=x.c||{};Object.keys(c).forEach(code=>LOG.push({date:x.date||d.id,code,q:c[code].q,n:c[code].n||'',t:c[code].t||0}));});LOG.sort((a,b)=>b.date.localeCompare(a.date)||b.t-a.t);$('gMsg').textContent='';}
+    try{const q=await withTimeout(brRef(B.id).collection('checks').get(),30000);LOG=[];q.docs.forEach(d=>{const x=d.data(),c=x.c||{};Object.keys(c).forEach(code=>LOG.push({date:x.date||d.id,code,q:c[code].q,n:c[code].n||'',t:c[code].t||0,tr:c[code].trn||(c[code].tr?'فرع تاني':'')}));});LOG.sort((a,b)=>b.date.localeCompare(a.date)||b.t-a.t);$('gMsg').textContent='';}
     catch(e){LOG=[];$('gMsg').className='msg err';$('gMsg').textContent=e.message||e.code;}}
   const q=$('gQ').value.trim().toLowerCase(),nm=c=>ITEMS.get(c)?.name||ITEMS.get(+c)?.name||'';
   // filter the log by item type (running / regular / rare …), using each item's current type
@@ -512,7 +551,7 @@ async function renderLog(){if(!B){$('gTbl').innerHTML='';return;}if(LOGB!==B.id)
   $('gCls').innerHTML=['all','run','reg','rare','req','dead','new'].filter(k=>k==='all'||byC[k]).map(k=>`<button class="chip ${S.gcls===k?'on':''}" data-c="${k}">${k==='all'?'كل الأنواع':CLS[k][0]} (${k==='all'?A.length:byC[k]})</button>`).join('');
   $('gCls').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.gcls=b.dataset.c;renderLog();});
   const V=S.gcls==='all'?A:A.filter(x=>cl(x)===S.gcls);
-  $('gTbl').innerHTML='<thead><tr><th>اليوم</th><th>الصنف</th><th>النوع</th><th class="n">الكمية</th><th>طلبه</th><th>الساعة</th></tr></thead><tbody>'+(V.slice(0,1500).map(x=>`<tr><td>${esc(x.date)}</td><td class="nm">${esc(nm(x.code))} <small style="color:var(--mut)">${esc(x.code)}</small></td><td>${cl(x)&&CLS[cl(x)]?`<span class="tag ${CLS[cl(x)][1]}">${CLS[cl(x)][0]}</span>`:''}</td><td class="n q">${nf0.format(x.q||0)}</td><td>${esc(x.n)}</td><td>${x.t?new Date(x.t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):''}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">لسه مفيش طلبات متعلّم عليها</td></tr>')+'</tbody>';}
+  $('gTbl').innerHTML='<thead><tr><th>اليوم</th><th>الصنف</th><th>النوع</th><th class="n">الكمية</th><th>طلبه</th><th>الساعة</th></tr></thead><tbody>'+(V.slice(0,1500).map(x=>`<tr><td>${esc(x.date)}</td><td class="nm">${esc(nm(x.code))} <small style="color:var(--mut)">${esc(x.code)}</small></td><td>${cl(x)&&CLS[cl(x)]?`<span class="tag ${CLS[cl(x)][1]}">${CLS[cl(x)][0]}</span>`:''}</td><td class="n q">${nf0.format(x.q||0)}${x.tr?`<br><small class="tag t-rare">تحويل من ${esc(x.tr)}</small>`:''}</td><td>${esc(x.n)}</td><td>${x.t?new Date(x.t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):''}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">لسه مفيش طلبات متعلّم عليها</td></tr>')+'</tbody>';}
 function renderFix(){if(!B)return;const dl=$('fxList');if(dl.childElementCount!==Math.min(ITEMS.size,6000)){dl.innerHTML=[...ITEMS.values()].slice(0,6000).map(i=>`<option value="${esc(i.code)} · ${esc(i.name)}">`).join('');}
   const L=(B.fix||[]);$('fxTbl').innerHTML='<thead><tr><th>الصنف</th><th class="n">الرصيد المطلوب (يدوي)</th><th class="n">بالمعادلة</th><th></th></tr></thead><tbody>'+(L.map(([c,n])=>{const it=ITEMS.get(c);const R0=rules();const eq=it?(it.T!=null?it.T:target(it,R0,stats(lastDate())).t):'';return`<tr><td class="nm">${esc(it?.name||'')} <small style="color:var(--mut)">${esc(c)}</small></td><td class="n q">${nf0.format(n)}</td><td class="n">${eq===''?'':nf0.format(eq)}</td><td><button class="btn sec" data-fxdel="${esc(c)}" style="height:32px">شيل</button></td></tr>`;}).join('')||'<tr><td colspan="4" class="empty">مفيش أرقام يدوية</td></tr>')+'</tbody>';
   $('fxTbl').querySelectorAll('[data-fxdel]').forEach(b=>b.onclick=()=>saveFix((B.fix||[]).filter(x=>String(x[0])!==b.dataset.fxdel)));}
@@ -555,7 +594,7 @@ function renderNotes(st,days,ms){const box=$('notes');if(!FULL||!B||!ITEMS.size|
   const ref=B.refAt||B.setupAt||ms,from=ref>ms?ref:ms;
   // 1) sales vs orders, per sheet day and for the month
   const sale={};DAYS.forEach(d=>{if(d.h||d.date<from)return;let v=0;d.m.forEach((q,c)=>{if(q>0)v+=q*pPrice(c);});sale[d.date]=(sale[d.date]||0)+v;});
-  const ord={};Object.entries(days).forEach(([d,c])=>{if(d<ms)return;let v=0;Object.entries(c||{}).forEach(([code,x])=>v+=(x.q||0)*pPrice(code));if(v>0)ord[d]=v;});
+  const ord={};Object.entries(days).forEach(([d,c])=>{if(d<ms)return;let v=0;Object.entries(c||{}).forEach(([code,x])=>{if(!x.tr)v+=(x.q||0)*pPrice(code);});if(v>0)ord[d]=v;});
   Object.keys(ord).sort().reverse().forEach(d=>{const sv=sale[d]||0;if(ord[d]>sv+1e-6)N.push(['bad',`شيت ${d}: الطلبيات ${f(ord[d])} أكبر من المبيعات ${f(sv)} (زيادة ${f(ord[d]-sv)})`]);});
   const ts=Object.values(sale).reduce((a,b)=>a+b,0),to=Object.values(ord).reduce((a,b)=>a+b,0);
   if(ts||to)N.push([to>ts?'bad':'good',`من ${from}: المبيعات ${f(ts)} · الطلبيات ${f(to)}`+(ts?` (${Math.round(to/ts*100)}% من المبيعات)`:'')]);
@@ -576,13 +615,13 @@ function renderMoney(){const el=$('money');if(!FULL||!B||!ITEMS.size){el.hidden=
   const ld=B.lastDay||today(),ms=ld.slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);
   let st=0,sc=0;ITEMS.forEach((it,c)=>{const b=BAL.get(c)||0;if(b>0){st+=b*(it.price||0);sc+=b*(it.cost||0);}});
   const days=Object.assign({},MON.days,CHKD);const tds=new Set(Object.values(LD).filter(Boolean));let mo=0,td=0,moc=0,tdc=0;
-  Object.entries(days).forEach(([d,c])=>{if(d<ms)return;Object.entries(c||{}).forEach(([code,x])=>{const v=(x.q||0)*pPrice(code),vc=(x.q||0)*((itemOf(code)||{}).cost||0);mo+=v;moc+=vc;if(tds.has(d)){td+=v;tdc+=vc;}});});
+  Object.entries(days).forEach(([d,c])=>{if(d<ms)return;Object.entries(c||{}).forEach(([code,x])=>{if(x.tr)return;const v=(x.q||0)*pPrice(code),vc=(x.q||0)*((itemOf(code)||{}).cost||0);mo+=v;moc+=vc;if(tds.has(d)){td+=v;tdc+=vc;}});});
   const mn=new Date(ms+'T00:00:00').toLocaleDateString('ar-EG',{month:'long'});
   renderNotes(st,days,ms);
   const cc=n=>`<small style="font-weight:400;color:var(--mut)"> · تكلفة ${nf0.format(n)}</small>`;
   el.innerHTML=`<span>المخزون بسعر الجمهور<b>${nf0.format(st)}</b>${cc(sc)}</span><span>طلبيات ${mn} بسعر الجمهور<b>${MON.busy?'…':nf0.format(mo)}</b>${MON.busy?'':cc(moc)}</span>${B.lastDay?`<span>منها آخر شيت<b>${nf0.format(td)}</b>${cc(tdc)}</span>`:''}`;}
 function render(){if(B){const ms=(B.lastDay||today()).slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);}compute();remind();renderMoney();
-  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='exp'){deptBar('xDept');renderExp();}else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}else if(S.tab==='up')renderUpList();
+  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='tr'){deptBar('trDept');renderTr();}else if(S.tab==='exp'){deptBar('xDept');renderExp();}else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}else if(S.tab==='up')renderUpList();
   $('sub').textContent=B?`${B.name} · ${ITEMS.size?nf0.format(ITEMS.size)+' صنف':'لسه متعملش إعداد'}`:'صيدليات محمد وعبدالرحمن';}
 
 /* ---------- reading Pharma Pro sheets ---------- */
@@ -783,12 +822,12 @@ $('uaAdd').onclick=async()=>{const raw=$('uaEmail').value.trim(),em=FB.toEmail(r
 
 /* ---------- tabs, branches, start ---------- */
 // purchasing sees only the daily upload and the daily order; the owner (and editors) see everything
-function applyRole(){const keep=['order','up'];document.querySelectorAll('#tabs button').forEach(b=>b.hidden=!FULL&&!keep.includes(b.dataset.t));$('brAdd').hidden=!FULL;
+function applyRole(){const keep=['order','up','tr'];document.querySelectorAll('#tabs button').forEach(b=>b.hidden=!FULL&&!keep.includes(b.dataset.t));$('brAdd').hidden=!FULL;
   // a purchaser of one department only ever sees and uploads that department
   {const ao=$('uDept').querySelector('option[value=all]');if(ao){ao.hidden=!FULL;ao.disabled=!FULL;}if(!FULL&&$('uDept').value==='all')$('uDept').value='';}
   if(LOCK){S.dept=LOCK;const sel=$('uDept');sel.value=LOCK;sel.disabled=true;[...sel.options].forEach(o=>o.hidden=o.value!==LOCK);}
   if(!FULL&&!keep.includes(S.tab)){S.tab='order';showTab();}}
-function showTab(){if(!FULL&&!['order','up'].includes(S.tab))S.tab='order';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));document.querySelectorAll('main section').forEach(s=>s.hidden=s.dataset.v!==S.tab);render();}
+function showTab(){if(!FULL&&!['order','up','tr'].includes(S.tab))S.tab='order';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));document.querySelectorAll('main section').forEach(s=>s.hidden=s.dataset.v!==S.tab);render();}
 $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;if(S.tab==='log')LOGB=null;showTab();});
 ['oQ','dQ','vQ','nQ','gQ'].forEach(id=>{let t;$(id).oninput=()=>{clearTimeout(t);t=setTimeout(render,200);};});$('oHide').onchange=render;$('nAll').onchange=render;
 $('brSel').onchange=e=>loadBranch(e.target.value).catch(err=>setStatus('مش قادر أحمّل: '+(err.message||err.code),'err'));
