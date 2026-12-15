@@ -389,6 +389,7 @@ async function loadBranch(id){
   {const nh=DAYS.filter(d=>!d.h).map(d=>d.date).sort();B.lastDay=nh.length?nh[nh.length-1]:null;}// the latest daily sheet that really exists
   // each department has its own order day: the latest sheet of that department (a medicines sheet today doesn't move the cosmetics order, and the reverse)
   ['med','cos'].forEach(g=>{const ds=[...new Set(DAYS.filter(d=>!d.h&&(d.dept===g||d.dept==='all')).map(d=>d.date))].sort();LD[g]=ds[ds.length-1]||null;PD[g]=ds[ds.length-2]||null;});
+  applyAdj(B,BAL,g=>LD[g]||'');
   const cur=[...new Set(Object.values(LD).filter(Boolean))],prv=[...new Set(Object.values(PD).filter(Boolean))];
   for(const d of prv){const y=await withTimeout(brRef(id).collection('checks').doc(d).get()).catch(()=>null);CHKYD[d]=y&&y.exists?(y.data().c||{}):{};}mergeChk();
   if(cur.length){let first=true;const timer=setTimeout(()=>setStatus('العلامات ممكن تكون مش محدّثة (مفيش اتصال)','err'),10000);
@@ -414,11 +415,15 @@ function compute(){const R=rules();ROWS=[];const ld=DAYS[0]?.date;const after=DA
 // transfers: an item this store must order that another store holds as stagnant stock or surplus is moved from there instead of bought
 // (the whole item leaves the purchase order; only what the other store can spare is moved)
 let OTH=[],OTHK='',TRX=[],OTHSKIP=[];
+// stock moved by a ticked transfer: kept on each store as [id, code, ±qty, date] and added to its balance until a newer daily sheet of that department brings the real balance
+function applyAdj(br,bal,ldOf){(br.adj||[]).forEach(([id,code,d,date])=>{const it=ITEMS.get(code);const g=it?grp(it):'med';if(date>=ldOf(g))bal.set(code,+((bal.get(code)||0)+d).toFixed(3));});}
+async function moveStock(brId,id,code,d,on){const ref=brRef(brId);const x=(await ref.get()).data()||{};let L=(x.adj||[]).filter(a=>a[0]!==id);if(on)L.push([id,code,d,today()]);
+  const cut=addDays(today(),-45);L=L.filter(a=>a[3]>=cut);await ref.update({adj:L});if(brId===B.id)B.adj=L;}
 async function loadOthers(id){OTHK=id;OTH=[];OTHSKIP=[];const out=[];for(const b of BR.filter(b=>b.id!==id)){try{
     const [ii,bb,bd]=await Promise.all([brRef(b.id).collection('items').get(),brRef(b.id).collection('bal').get(),brRef(b.id).get()]);const x=bd.data()||{};
     // a store whose sales history isn't set up yet can't tell stagnant from selling stock, so it isn't used as a source
     if(!x.setupAt&&!x.refAt){OTHSKIP.push(b.name);continue;}
-    const R=Object.assign({},DEF,x.rules||{}),fix=new Map((x.fix||[]).map(f=>[f[0],f[1]])),bal=new Map(),av=new Map();bb.docs.forEach(d=>(d.data().rows||[]).forEach(r=>bal.set(r[0],r[1])));
+    const R=Object.assign({},DEF,x.rules||{}),fix=new Map((x.fix||[]).map(f=>[f[0],f[1]])),bal=new Map(),av=new Map();bb.docs.forEach(d=>(d.data().rows||[]).forEach(r=>bal.set(r[0],r[1])));applyAdj(x,bal,()=>x.lastDay||'');
     ii.docs.forEach(d=>(d.data().rows||[]).forEach(r=>{const code=r[0],q=bal.get(code)||0;if(q<1-1e-9)return;const T=fix.has(code)?fix.get(code):(r[8]||0);let a=0,why='';
       if(r[9]==='dead'){a=Math.floor(q+1e-9);why='راكد';}else{const keep=Math.max(T,Math.ceil((r[3]||0)*R.over-1e-9));if(q-keep>=1){a=Math.floor(q-keep+1e-9);why='زيادة';}}
       if(a>0)av.set(code,{a,why,bal:q});}));out.push({id:b.id,name:b.name,av});}catch(e){}}
@@ -515,6 +520,9 @@ function toggle(cb){const code=cb.dataset.code,on=cb.checked;if(!B?.lastDay){cb.
   wq=wq.then(async()=>{try{const s=await ref.get();if(!s.exists)await ref.set({date:day,c:{}});
       if(on)await ref.update({c:{[code]:ent}});
       else{const cur=Object.assign({},(await ref.get()).data()?.c||{});delete cur[code];await ref.set({date:day,c:cur});}
+      if(cb.dataset.tr){const id=B.id+'|'+day+'|'+code,q=+cb.dataset.q,k=ITEMS.has(+code)?+code:code;
+        await moveStock(B.id,id,k,q,on);await moveStock(cb.dataset.tr,id,k,-q,on);
+        BAL.set(k,+((BAL.get(k)||0)+(on?q:-q)).toFixed(3));const o=OTH.find(b=>b.id===cb.dataset.tr),x=o&&o.av.get(k);if(x){x.a=Math.max(0,x.a+(on?-q:q));x.bal+=on?-q:q;}render();}
       $('oMsg').textContent='';}
     catch(e){if(prevState)CHK[code]=prevState;else delete CHK[code];render();$('oMsg').className='msg err';$('oMsg').textContent=e.code==='invalid_argument'?'مش مسموح لك تعدّل (صلاحية مشاهدة بس)':'مااتحفظش: '+(e.message||e.code);}});}
 
