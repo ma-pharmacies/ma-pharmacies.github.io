@@ -413,9 +413,11 @@ function compute(){const R=rules();ROWS=[];const ld=DAYS[0]?.date;const after=DA
 // and never got a ✓ (they stay, tagged with their day, until someone ticks them or the stock covers them); old shortages from before the first sheet stay out
 // transfers: an item this store must order that another store holds as stagnant stock or surplus is moved from there instead of bought
 // (the whole item leaves the purchase order; only what the other store can spare is moved)
-let OTH=[],OTHK='',TRX=[];
-async function loadOthers(id){OTHK=id;OTH=[];const out=[];for(const b of BR.filter(b=>b.id!==id)){try{
+let OTH=[],OTHK='',TRX=[],OTHSKIP=[];
+async function loadOthers(id){OTHK=id;OTH=[];OTHSKIP=[];const out=[];for(const b of BR.filter(b=>b.id!==id)){try{
     const [ii,bb,bd]=await Promise.all([brRef(b.id).collection('items').get(),brRef(b.id).collection('bal').get(),brRef(b.id).get()]);const x=bd.data()||{};
+    // a store whose sales history isn't set up yet can't tell stagnant from selling stock, so it isn't used as a source
+    if(!x.setupAt&&!x.refAt){OTHSKIP.push(b.name);continue;}
     const R=Object.assign({},DEF,x.rules||{}),fix=new Map((x.fix||[]).map(f=>[f[0],f[1]])),bal=new Map(),av=new Map();bb.docs.forEach(d=>(d.data().rows||[]).forEach(r=>bal.set(r[0],r[1])));
     ii.docs.forEach(d=>(d.data().rows||[]).forEach(r=>{const code=r[0],q=bal.get(code)||0;if(q<1-1e-9)return;const T=fix.has(code)?fix.get(code):(r[8]||0);let a=0,why='';
       if(r[9]==='dead'){a=Math.floor(q+1e-9);why='راكد';}else{const keep=Math.max(T,Math.ceil((r[3]||0)*R.over-1e-9));if(q-keep>=1){a=Math.floor(q-keep+1e-9);why='زيادة';}}
@@ -430,13 +432,14 @@ function applyTransfers(){TRX=[];ROWS.forEach(r=>r.tr=null);const used=new Map()
     r.tr={src:best.b.id,name:best.b.name,q,why:best.x.why,avail:best.left,obal:best.x.bal,need:r.need};r.need=0;TRX.push(r);});}
 function renderTr(){if(!B)return;$('trT').textContent=`التحويلات لـ ${B.name} من الفروع التانية`;
   if(BR.length<2){$('trL').innerHTML='<p class="empty">مفيش فروع تانية.</p>';return;}
+  const skipNote=OTHSKIP.length?`<p class="msg err">مخزن ${OTHSKIP.map(esc).join(' و ')} مش داخل في التحويلات لحد ما يتعمله إعداد بالمبيعات التفصيلية (من غيرها البرنامج مش عارف إيه الراكد وإيه اللي بيتباع).</p>`:'';
   const q=$('trQ').value.trim().toLowerCase(),hide=$('trHide').checked;const L=TRX.filter(r=>inDept(r)&&matchQ(r,q)&&!(hide&&r.tr.done));
   const G=new Map();L.forEach(r=>{if(!G.has(r.tr.src))G.set(r.tr.src,[]);G.get(r.tr.src).push(r);});
   const all=TRX.filter(r=>inDept(r)),done=all.filter(r=>r.tr.done).length;
   $('trMsg').textContent=`${nf0.format(all.length)} صنف · اتعلّم على ${nf0.format(done)} · فاضل ${nf0.format(all.length-done)}`;
   $('trL').innerHTML=[...G.entries()].map(([src,rows])=>{const nm=rows[0].tr.name||src;return`<div style="margin-top:14px"><div class="bar"><h3 style="margin:0">من ${esc(nm)} ← ${esc(B.name)} <small style="color:var(--mut)">(${rows.length} صنف)</small></h3><button class="btn sec" data-trx="${esc(src)}">تحميل Excel</button></div>
     <div class="scroll"><table><thead><tr><th>✓</th><th>الصنف</th>${FULL?'<th>القسم</th><th class="n">محتاج</th><th>عند '+esc(nm)+'</th>':''}<th class="n">يتحوّل</th></tr></thead><tbody>${rows.map(r=>{const k=r.it.code,ck=!!r.tr.done;
-      return`<tr class="${ck?'done':''}"><td><input type="checkbox" class="ck" data-code="${esc(k)}" data-q="${r.tr.q}" data-tr="${esc(src)}" data-trn="${esc(nm)}" data-why="${esc(r.tr.why)}" ${ck?'checked':''}></td><td class="nm">${esc(r.it.name)}${FULL?` <small style="color:var(--mut)">${esc(k)}</small>`:''}</td>${FULL?`<td>${DEPT[grp(r.it)]}</td><td class="n">${r.tr.done?'':fq(r.tr.need)}</td><td>${r.tr.done?'':`${esc(r.tr.why)} · رصيد ${fq(r.tr.obal)}`}</td>`:''}<td class="n q">${fq(r.tr.q)}</td></tr>`;}).join('')}</tbody></table></div></div>`;}).join('')||'<p class="empty">مفيش أصناف تتحوّل دلوقتي.</p>';
+      return`<tr class="${ck?'done':''}"><td><input type="checkbox" class="ck" data-code="${esc(k)}" data-q="${r.tr.q}" data-tr="${esc(src)}" data-trn="${esc(nm)}" data-why="${esc(r.tr.why)}" ${ck?'checked':''}></td><td class="nm">${esc(r.it.name)}${FULL?` <small style="color:var(--mut)">${esc(k)}</small>`:''}</td>${FULL?`<td>${DEPT[grp(r.it)]}</td><td class="n">${r.tr.done?'':fq(r.tr.need)}</td><td>${r.tr.done?'':`${esc(r.tr.why)} · رصيد ${fq(r.tr.obal)}`}</td>`:''}<td class="n q">${fq(r.tr.q)}</td></tr>`;}).join('')}</tbody></table></div></div>`;}).join('')||'<p class="empty">مفيش أصناف تتحوّل دلوقتي.</p>';$('trL').insertAdjacentHTML('afterbegin',skipNote);
   $('trL').querySelectorAll('input.ck').forEach(cb=>cb.onchange=()=>toggle(cb));
   $('trL').querySelectorAll('[data-trx]').forEach(b=>b.onclick=()=>{const src=b.dataset.trx,rows=TRX.filter(r=>r.tr.src===src&&inDept(r));const nm=rows[0]?.tr.name||'';
     saveXlsx(`تحويل_من_${nm}_الى_${B.name}_${B.lastDay||today()}.xlsx`,[['الكود','الصنف','الكمية','من فرع','إلى فرع','السبب']].concat(rows.map(r=>[r.it.code,r.it.name,r.tr.q,nm,B.name,r.tr.why])));});}
