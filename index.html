@@ -83,6 +83,7 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
     <button data-t="order" class="on">الطلب اليومي</button>
     <button data-t="dead">الراكد</button>
     <button data-t="exp">الإكسبير</button>
+    <button data-t="ana">التحليل</button>
     <button data-t="over">الزيادة</button>
     <button data-t="tot">الإجماليات</button>
     <button data-t="tr">التحويلات</button>
@@ -119,6 +120,18 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
     <div class="card"><h2>الأصناف الراكدة</h2><p>مفيش منها بيع خالص في الفترة، ومحتاجة تتحوّل لفرع تاني أو ترجع للمورد وتتشال من الرصيد.</p>
       <div class="bar" id="dDept"></div><div class="bar"><input class="srch" id="dQ" placeholder="بحث" aria-label="بحث"><button class="btn sec" id="dXls">تحميل Excel</button></div>
       <div class="scroll"><table id="dTbl"></table></div><button class="btn sec more" id="dMore" hidden>عرض المزيد</button></div>
+  </section>
+
+  <section data-v="ana" hidden>
+    <div class="card"><h2 id="aT">تحليل الطلبيات ورأس المال</h2>
+      <div class="bar"><label class="f" style="flex-direction:row;align-items:center;gap:6px">من يوم <input type="date" id="aFrom"></label><span class="msg" id="aNote"></span></div>
+      <h3>دوران رأس المال</h3><div class="kpis" id="aK"></div>
+      <h3 style="margin-top:16px">الأنواع: بيقع ولا فيه علب واقفة؟</h3><p style="color:var(--mut);margin:0 0 6px">لكل صنف اتشاف رصيده في شيتين أو أكتر: لو أقل رصيد وصله <b>صفر</b> يبقى «بيقع»، ولو أقل رصيد أعلى من الأمان (تلت المطلوب، وأقل حاجة علبة) يبقى الفرق ده «علب ما اتحركتش».</p>
+      <div class="bar" id="aDept"></div><div class="scroll"><table id="aTbl"></table></div>
+      <div id="aHints" style="margin-top:10px"></div>
+      <div class="bar" style="margin-top:10px"><button class="btn sec" id="aXls">تحميل Excel بتفاصيل الأصناف</button></div>
+      <h3 style="margin-top:16px">التحويلات بين الفروع (الشهر ده)</h3><div class="kpis" id="aTr"></div>
+      <h3 style="margin-top:16px">الإكسبير: بيقل ولا لأ؟</h3><div class="kpis" id="aEx"></div><div class="scroll"><table id="aExT"></table></div></div>
   </section>
 
   <section data-v="exp" hidden>
@@ -419,12 +432,13 @@ function compute(){const R=rules();ROWS=[];const ld=DAYS[0]?.date;const after=DA
 // and never got a ✓ (they stay, tagged with their day, until someone ticks them or the stock covers them); old shortages from before the first sheet stay out
 // transfers: an item this store must order that another store holds as stagnant stock or surplus is moved from there instead of bought
 // (the whole item leaves the purchase order; only what the other store can spare is moved)
-let OTH=[],OTHK='',TRX=[],OTHSKIP=[];
+let OTH=[],OTHK='',TRX=[],OTHSKIP=[],TROUT={n:0,cost:0};
 // stock moved by a ticked transfer: kept on each store as [id, code, ±qty, date] and added to its balance until a newer daily sheet of that department brings the real balance
 function applyAdj(br,bal,ldOf){(br.adj||[]).forEach(([id,code,d,date])=>{const it=ITEMS.get(code);const g=it?grp(it):'med';if(date>=ldOf(g))bal.set(code,+((bal.get(code)||0)+d).toFixed(3));});}
 async function moveStock(brId,id,code,d,on){const ref=brRef(brId);const x=(await ref.get()).data()||{};let L=(x.adj||[]).filter(a=>a[0]!==id);if(on)L.push([id,code,d,today()]);
   const cut=addDays(today(),-45);L=L.filter(a=>a[3]>=cut);await ref.update({adj:L});if(brId===B.id)B.adj=L;}
-async function loadOthers(id){OTHK=id;OTH=[];OTHSKIP=[];const out=[];for(const b of BR.filter(b=>b.id!==id)){try{
+async function loadOthers(id){OTHK=id;OTH=[];OTHSKIP=[];TROUT={n:0,cost:0};const out=[];const ms=today().slice(0,8)+'01';for(const b of BR.filter(b=>b.id!==id)){try{
+    try{const cq=await brRef(b.id).collection('checks').where('date','>=',ms).get();cq.docs.forEach(d=>Object.entries(d.data().c||{}).forEach(([c,v])=>{if(v.tr===id){TROUT.n++;TROUT.cost+=(v.q||0)*((itemOf(c)||{}).cost||0);}}));}catch(e){}
     const [ii,bb,bd]=await Promise.all([brRef(b.id).collection('items').get(),brRef(b.id).collection('bal').get(),brRef(b.id).get()]);const x=bd.data()||{};
     // a store whose sales history isn't set up yet can't tell stagnant from selling stock, so it isn't used as a source
     if(!x.setupAt&&!x.refAt){OTHSKIP.push(b.name);continue;}
@@ -641,7 +655,7 @@ function renderMoney(){const el=$('money');if(!FULL||!B||!ITEMS.size){el.hidden=
   const cc=n=>`<small style="font-weight:400;color:var(--mut)"> · تكلفة ${nf0.format(n)}</small>`;
   el.innerHTML=`<span>المخزون بسعر الجمهور<b>${nf0.format(st)}</b>${cc(sc)}</span><span>طلبيات ${mn} بسعر الجمهور<b>${MON.busy?'…':nf0.format(mo)}</b>${MON.busy?'':cc(moc)}</span>${B.lastDay?`<span>منها آخر شيت<b>${nf0.format(td)}</b>${cc(tdc)}</span>`:''}`;}
 function render(){if(B){const ms=(B.lastDay||today()).slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);}compute();remind();renderMoney();
-  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='tr'){deptBar('trDept');renderTr();}else if(S.tab==='exp'){deptBar('xDept');renderExp();}else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}else if(S.tab==='up')renderUpList();
+  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='tr'){deptBar('trDept');renderTr();}else if(S.tab==='ana'){deptBar('aDept');renderAna();}else if(S.tab==='exp'){deptBar('xDept');renderExp();}else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}else if(S.tab==='up')renderUpList();
   $('sub').textContent=B?`${B.name} · ${ITEMS.size?nf0.format(ITEMS.size)+' صنف':'لسه متعملش إعداد'}`:'صيدليات محمد وعبدالرحمن';}
 
 /* ---------- reading Pharma Pro sheets ---------- */
@@ -690,6 +704,47 @@ $('xQ').oninput=()=>renderExp();
 // the download follows the period button that's on (and the department and search), named after it
 $('xXls').onclick=()=>{const w=S.xwin||'all',q=$('xQ').value.trim().toLowerCase();const L=expRows().filter(x=>inDept(x.r)&&EXPW[w](x)&&matchQ(x.r,q));
   saveXlsx(`اكسبير_${B?.name||''}_${EXPN[w].replace(/ /g,'_')}.xlsx`,[['الفترة','الكود','الصنف','القسم','النوع','الصلاحية','الكمية','هيتباع لحد الصلاحية','في خطر','التكلفة','الجمهور']].concat(L.map(x=>[Object.keys(EXPN).find(k=>k!=='all'&&EXPW[k](x))&&EXPN[Object.keys(EXPN).find(k=>k!=='all'&&EXPW[k](x))],x.r.it.code,x.r.it.name,DEPT[grp(x.r.it)],CLS[x.r.c]?.[0]||'',x.ym,x.q,+x.can.toFixed(2),+x.risk.toFixed(2),Math.round(x.cost),Math.round(x.price)])));};
+// analysis per store: capital turnover since the month's stock, and per item type whether items run out or carry boxes that never move
+function anaRows(from){const ref=B.refAt||B.setupAt||'';const D=DAYS.filter(d=>!d.h&&d.date>ref&&d.date>=from);const obs=new Map();
+  D.forEach(d=>d.bal&&d.bal.forEach((v,c)=>{const k=String(c);if(!obs.has(k))obs.set(k,[]);obs.get(k).push(v);}));
+  return ROWS.filter(r=>['run','fast','reg','rare'].includes(r.c)).map(r=>{const L=obs.get(String(r.it.code));if(!L||L.length<2)return null;const mn=Math.min(...L),T=r.t||0,safe=Math.max(1,Math.round(T/3));
+    const idle=mn>safe?Math.floor(mn-safe+1e-9):0;return{r,n:L.length,mn,T,fell:mn<=0,idle,idleCost:idle*(r.it.cost||0)};}).filter(Boolean);}
+function renderAna(){if(!B)return;$('aT').textContent=`تحليل الطلبيات ورأس المال · ${B.name}`;const ref=B.refAt||B.setupAt||'';
+  if(!$('aFrom').value)$('aFrom').value=[addDays(ref,1),B.goLive||'',B.rulesAt||''].sort().pop();const from=$('aFrom').value;
+  // turnover: cost of what was sold since the stock upload against the stock
+  const D=DAYS.filter(d=>!d.h&&d.date>ref);const sd=new Set(D.filter(d=>d.dept!=='cos').map(d=>d.date));let cogs=0,sale=0;D.forEach(d=>d.m.forEach((v,c)=>{const it=itemOf(c);if(v>0&&it){cogs+=v*(it.cost||0);sale+=v*(it.price||0);}}));
+  let s0=0,s1=0,sl=0;(MON.b0||new Map()).forEach((b,c)=>{if(b>0)s0+=b*((itemOf(c)||{}).cost||0);});ROWS.forEach(r=>{if(r.bal>0){s1+=r.bal*(r.it.cost||0);if(r.c==='dead'||r.c==='req')sl+=r.bal*(r.it.cost||0);}});
+  const nd=Math.max(1,sd.size),daily=cogs/nd,avg=s0?(s0+s1)/2:s1,doi=daily>0?s1/daily:0,turn=avg>0?cogs/avg*(365/nd):0,f0=n=>nf0.format(Math.round(n));
+  $('aK').innerHTML=[[f0(s0),'مخزون أول الشهر (تكلفة)'],[f0(s1),'المخزون دلوقتي (تكلفة)'],[f0(cogs),`تكلفة المبيعات في ${nd} يوم شيت`],[f0(daily),'تكلفة البيع في اليوم'],
+    [doi?Math.round(doi)+' يوم':'–','المخزون يكفي (أيام)'],[turn?turn.toFixed(1)+' مرة':'–','دوران رأس المال في السنة (تقريبي)'],[s1?Math.round(sl/s1*100)+'%':'–','من المخزون راكد أو حسب الطلب']].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('aNote').textContent=MON.b0?'':'(مخزون أول الشهر بيتحمّل…)';
+  const A=anaRows(from).filter(x=>inDept(x.r));const S={};['run','fast','reg','rare'].forEach(k=>S[k]={n:0,fell:0,idle:0,idleCost:0,tgt:0});A.forEach(x=>{const s=S[x.r.c];s.n++;if(x.fell)s.fell++;s.idle+=x.idle;s.idleCost+=x.idleCost;s.tgt+=x.T;});
+  const Rr=rules();const days={run:Rr.run,fast:Rr.fast,reg:Rr.reg,rare:Rr.rare};
+  $('aTbl').innerHTML='<thead><tr><th>النوع</th><th class="n">أيام القاعدة</th><th class="n">أصناف اتراقبت</th><th class="n">بتقع (صفّرت)</th><th class="n">%</th><th class="n">علب واقفة</th><th class="n">قيمتها (تكلفة)</th></tr></thead><tbody>'+
+    ['run','fast','reg','rare'].map(k=>{const s=S[k],p=s.n?Math.round(s.fell/s.n*100):0;return`<tr><td><span class="tag ${CLS[k][1]}">${CLS[k][0]}</span></td><td class="n">${days[k]}</td><td class="n">${s.n}</td><td class="n" style="color:${p>=40?'var(--red)':'inherit'}">${s.fell}</td><td class="n">${p}%</td><td class="n">${s.idle}</td><td class="n">${f0(s.idleCost)}</td></tr>`;}).join('')+'</tbody>';
+  // hints: a type that runs out a lot needs more days; one that rarely runs out but carries many idle boxes can take fewer
+  const H=[];['run','fast','reg','rare'].forEach(k=>{const s=S[k];if(s.n<8)return;const p=s.fell/s.n,ir=s.tgt?s.idle/s.tgt:0,nm=CLS[k][0];
+    if(p>=0.4){H.push(['bad',k==='reg'||k==='rare'?`${nm}: ${Math.round(p*100)}% من الأصناف صفّرت. ده متوقع مع علبة واحدة، بس لو كتير ممكن تنزّل حد «العادي السريع» علشان أصناف أكتر تاخد علبتين.`:`${nm}: ${Math.round(p*100)}% من الأصناف صفّرت. زوّد أيام ${nm} من ${days[k]} لـ ${days[k]+2}.`]);}
+    else if(p<0.15&&ir>=0.3){H.push(['warn',`${nm}: الأصناف نادراً ما بتصفّر (${Math.round(p*100)}%)، وفيه ${s.idle} علبة ما اتحركتش (${f0(s.idleCost)} جنيه). ممكن تنزّل أيام ${nm} من ${days[k]} لـ ${Math.max(3,days[k]-2)}.`]);}
+    else H.push(['good',`${nm}: متوازن (بيقع ${Math.round(p*100)}%، والعلب الواقفة ${Math.round(ir*100)}% من المطلوب).`]);});
+  if(doi>45)H.push(['warn',`المخزون يكفي ${Math.round(doi)} يوم بيع، والهدف الطبيعي 25 لـ 35 يوم. أكبر فرصة في تصريف الراكد وحسب الطلب (${s1?Math.round(sl/s1*100):0}% من المخزون).`]);
+  const nd2=new Set(DAYS.filter(d=>!d.h&&d.date>=from&&d.date>ref).map(d=>d.date)).size;if(nd2<5)H.unshift(['warn',`من ${from} فيه ${nd2} يوم شيت بس، والأرقام هتبقى أدق بعد أسبوعين.`]);
+  // transfers this month: received here (ticked on this store), sent to other stores (ticked there), and still waiting
+  {let inN=0,inC=0;Object.entries(Object.assign({},MON.days,CHKD)).forEach(([d,c])=>Object.entries(c||{}).forEach(([k,v])=>{if(v.tr){inN++;inC+=(v.q||0)*((itemOf(k)||{}).cost||0);}}));
+   const wait=TRX.filter(r=>!r.tr.done),wC=wait.reduce((a,r)=>a+r.tr.q*(r.it.cost||0),0);
+   $('aTr').innerHTML=[[inN+' صنف · '+f0(inC),'اتحوّل لـ '+B.name+' (تكلفة)'],[TROUT.n+' صنف · '+f0(TROUT.cost),'اتحوّل من '+B.name+' لفروع تانية'],[wait.length+' صنف · '+f0(wC),'متاح يتحوّل ولسه ما اتعلّمش'],[OTHSKIP.length?OTHSKIP.join('، '):'–','فروع مش داخلة (من غير إعداد مبيعات)']].map(([v,l])=>`<div class="kpi"><b style="font-size:18px">${v}</b><span>${l}</span></div>`).join('');
+   if(wait.length)H.push(['warn',`فيه ${wait.length} صنف ممكن ييجوا من فروع تانية بدل الشراء (${f0(wC)} جنيه) ولسه محدش علّم عليهم في تاب «التحويلات».`]);}
+  // expiry trend: today's at-risk value is saved once a day per store, and compared with earlier days
+  {const X=expRows();const W={exp:x=>x.days<=0,m3:x=>x.days>0&&x.days<=92,m6:x=>x.days>92&&x.days<=183,m12:x=>x.days>183};const v={};Object.keys(W).forEach(k=>v[k]=Math.round(X.filter(W[k]).reduce((a,x)=>a+x.cost,0)));
+   let hist=B.expHist||[];if(typeof hist==='string'){try{hist=JSON.parse(hist);}catch(e){hist=[];}}const td=today();
+   if(B.exp&&(!hist.length||hist[hist.length-1][0]!==td)){hist=hist.concat([[td,v.exp,v.m3,v.m6,v.m12]]).slice(-60);B.expHist=hist;brRef(B.id).update({expHist:hist}).catch(()=>{});}
+   const first=hist[0];const dlt=(a,b)=>{const d=a-b;return d===0?'':` <small style="color:${d>0?'var(--red)':'var(--green)'}">(${d>0?'+':''}${f0(d)} من ${first[0].slice(5)})</small>`;};
+   $('aEx').innerHTML=B.exp?[['exp','منتهي'],['m3','خلال 3 شهور'],['m6','3 لـ 6 شهور'],['m12','6 لـ 12 شهر']].map(([k,l],i)=>`<div class="kpi"><b>${f0(v[k])}${first?dlt(v[k],first[i+1]):''}</b><span>${l} (تكلفة في خطر)</span></div>`).join(''):'<p class="empty">مفيش تواريخ صلاحية متسجلة للفرع ده.</p>';
+   $('aExT').innerHTML=hist.length>1?'<thead><tr><th>اليوم</th><th class="n">منتهي</th><th class="n">خلال 3 شهور</th><th class="n">3–6</th><th class="n">6–12</th><th class="n">الإجمالي</th></tr></thead><tbody>'+hist.slice(-10).reverse().map(h=>`<tr><td>${h[0]}</td><td class="n">${f0(h[1])}</td><td class="n">${f0(h[2])}</td><td class="n">${f0(h[3])}</td><td class="n">${f0(h[4])}</td><td class="n"><b>${f0(h[1]+h[2]+h[3]+h[4])}</b></td></tr>`).join('')+'</tbody>':'';
+   if(first&&hist.length>1){const a=first[1]+first[2]+first[3]+first[4],b=v.exp+v.m3+v.m6+v.m12;H.push([b<a?'good':'warn',`الإكسبير في خطر ${b<a?'قل':'ما قلش'}: من ${f0(a)} يوم ${first[0]} لـ ${f0(b)} النهارده.`]);}}
+  $('aHints').innerHTML='<h3>اقتراحات</h3><ul class="notes" style="padding-inline-start:20px">'+H.map(([c,t])=>`<li class="${c==='bad'?'bad':c==='warn'?'warn':'good'}">${esc(t)}</li>`).join('')+'</ul>';}
+$('aFrom').onchange=()=>renderAna();
+$('aXls').onclick=()=>{if(!B)return;const A=anaRows($('aFrom').value||'').filter(x=>inDept(x.r));saveXlsx(`تحليل_${B.name}_${today()}.xlsx`,[['الكود','الصنف','القسم','النوع','بيع الشهر','المطلوب','مرات الظهور','أقل رصيد','صفّر؟','علب واقفة','قيمتها (تكلفة)']].concat(A.map(x=>[x.r.it.code,x.r.it.name,DEPT[grp(x.r.it)],CLS[x.r.c][0],+(x.r.it.avg*30.4).toFixed(1),x.T,x.n,x.mn,x.fell?'أيوه':'',x.idle,Math.round(x.idleCost)])));};
 function parseSales(a){const H=a[0]||[];const h=H.map(norm);
   let net=h.findIndex(x=>/^بيع /.test(x));const sold=col(H,['الكمية المباعة','الكمية المباعه']),ret=col(H,['كمية المرتجع']);
   let bal=h.findIndex(x=>/^رصيد /.test(x)&&!/كل|اجمالي/.test(x));if(bal<0)bal=col(H,['رصيد المخازن المختارة','الرصيد','الستوك','المخزون','stock','balance'],['اجمالي','إجمالي','كل']);
@@ -761,7 +816,7 @@ $('sRun').onclick=async()=>{if(!B)return;const btn=$('sRun'),msg=$('sMsg'),pg=$(
   catch(e){msg.className='msg err';msg.textContent='حصل خطأ: '+(e.message||e.code);}
   btn.disabled=false;setTimeout(()=>pg.hidden=true,800);};
 $('sSaveRules').onclick=async()=>{if(!B)return;const R0={};Object.keys(DEF).forEach(k=>{const v=+$('r_'+k).value;R0[k]=isFinite(v)&&v>=0?v:DEF[k];});
-  try{if(S.rdept==='cos'){const own=$('rCosOwn')?.checked;await brRef(B.id).update({rulesCos:own?R0:null});B.rulesCos=own?R0:null;}else{await brRef(B.id).update({rules:R0});B.rules=R0;}const R=rules();
+  try{if(S.rdept==='cos'){const own=$('rCosOwn')?.checked;await brRef(B.id).update({rulesCos:own?R0:null,rulesAt:today()});B.rulesCos=own?R0:null;B.rulesAt=today();}else{await brRef(B.id).update({rules:R0,rulesAt:today()});B.rules=R0;B.rulesAt=today();}const R=rules();
     if(ITEMS.size){$('sRMsg').className='msg';$('sRMsg').textContent='جاري تحديث الأرقام المرجعية…';const L=freeze([...ITEMS.values()].map(i=>Object.assign({},i)),R,B.refAt||B.setupAt||lastDate());await writeChunks(brRef(B.id).collection('items'),L.map(itemRow));L.forEach(i=>ITEMS.set(i.code,i));}
     $('sRMsg').className='msg ok';$('sRMsg').textContent='اتحفظت، والأرقام المرجعية اتحسبت بالقواعد الجديدة';render();}
   catch(e){$('sRMsg').className='msg err';$('sRMsg').textContent=e.message||e.code;}};
