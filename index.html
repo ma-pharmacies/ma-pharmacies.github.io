@@ -841,6 +841,7 @@ const skel=w=>{w=String(w).toLowerCase().replace(/sh/g,'s').replace(/th/g,'t').r
 const arN=w=>String(w).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,'');
 function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t;}}return d[b.length];}
 function nameHas(fname,store){const base=String(fname).replace(/\.[^.]+$/,'');if(arN(base).includes(arN(store)))return true;const S=skel(store);if(!S)return false;
+  if(/\s/.test(String(store).trim())&&S.length>=4&&skel(base).includes(S))return true;// a two-word store name written as two words in the file name
   return base.split(/[^A-Za-z\u0600-\u06FF]+/).filter(Boolean).some(t=>{const T=skel(t);if(!T)return false;if(T===S)return true;if(S.length>=3)return T.includes(S)||lev(T,S)<=1;return T.startsWith(S)&&T.length<=S.length+1;});}
 $('uFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const msg=$('uMsg');msg.textContent='';
   try{if(B&&!nameHas(f.name,B.name)){const o=BR.find(b=>b.id!==B.id&&nameHas(f.name,b.name));$('uFile').value='';throw new Error(o?`الشيت ده («${f.name}») باين إنه بتاع مخزن ${o.name}، وانت فاتح مخزن ${B.name}. غيّر المخزن من فوق أو اختار الشيت الصح.`:`اسم الشيت لازم يكون فيه اسم المخزن (${B.name}). الشيت ده اسمه «${f.name}»، غيّر اسمه أو اختار الشيت الصح.`);}
