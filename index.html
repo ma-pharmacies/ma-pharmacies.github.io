@@ -713,9 +713,9 @@ function renderAna(){if(!B)return;$('aT').textContent=`تحليل الطلبيا
   if(!$('aFrom').value)$('aFrom').value=[addDays(ref,1),B.goLive||'',B.rulesAt||''].sort().pop();const from=$('aFrom').value;
   // turnover: cost of what was sold since the stock upload against the stock
   const D=DAYS.filter(d=>!d.h&&d.date>ref);const sd=new Set(D.filter(d=>d.dept!=='cos').map(d=>d.date));let cogs=0,sale=0;D.forEach(d=>d.m.forEach((v,c)=>{const it=itemOf(c);if(v>0&&it){cogs+=v*(it.cost||0);sale+=v*(it.price||0);}}));
-  let s0=0,s1=0,sl=0;(MON.b0||new Map()).forEach((b,c)=>{if(b>0)s0+=b*((itemOf(c)||{}).cost||0);});ROWS.forEach(r=>{if(r.bal>0){s1+=r.bal*(r.it.cost||0);if(r.c==='dead'||r.c==='req')sl+=r.bal*(r.it.cost||0);}});
-  const nd=Math.max(1,sd.size),daily=cogs/nd,avg=s0?(s0+s1)/2:s1,doi=daily>0?s1/daily:0,turn=avg>0?cogs/avg*(365/nd):0,f0=n=>nf0.format(Math.round(n));
-  $('aK').innerHTML=[[f0(s0),'مخزون أول الشهر (تكلفة)'],[f0(s1),'المخزون دلوقتي (تكلفة)'],[f0(cogs),`تكلفة المبيعات في ${nd} يوم شيت`],[f0(daily),'تكلفة البيع في اليوم'],
+  let s0=0,s1=0,sl=0;(MON.b0||new Map()).forEach((b,c)=>{if(b>0)s0+=b*((itemOf(c)||{}).price||0);});ROWS.forEach(r=>{if(r.bal>0){s1+=r.bal*(r.it.price||0);if(r.c==='dead'||r.c==='req')sl+=r.bal*(r.it.price||0);}});
+  const nd=Math.max(1,sd.size),daily=sale/nd,avg=s0?(s0+s1)/2:s1,doi=daily>0?s1/daily:0,turn=avg>0?sale/avg*(365/nd):0,f0=n=>nf0.format(Math.round(n));
+  $('aK').innerHTML=[[f0(s0),'مخزون أول الشهر (جمهور)'],[f0(s1),'المخزون دلوقتي (جمهور)'],[f0(sale),`المبيعات في ${nd} يوم شيت (جمهور)`],[f0(daily),'البيع في اليوم (جمهور)'],
     [doi?Math.round(doi)+' يوم':'–','المخزون يكفي (أيام)'],[turn?turn.toFixed(1)+' مرة':'–','دوران رأس المال في السنة (تقريبي)'],[s1?Math.round(sl/s1*100)+'%':'–','من المخزون راكد أو حسب الطلب']].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
   $('aNote').textContent=MON.b0?'':'(مخزون أول الشهر بيتحمّل…)';
   const A=anaRows(from).filter(x=>inDept(x.r));const S={};['run','fast','reg','rare'].forEach(k=>S[k]={n:0,fell:0,idle:0,idleCost:0,tgt:0});A.forEach(x=>{const s=S[x.r.c];s.n++;if(x.fell)s.fell++;s.idle+=x.idle;s.idleCost+=x.idleCost;s.tgt+=x.T;});
