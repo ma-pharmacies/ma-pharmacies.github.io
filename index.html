@@ -102,6 +102,7 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
   <section data-v="order">
     <div class="kpis" id="oK"></div>
     <p id="oTr" style="margin:4px 0 8px" hidden></p>
+    <div class="bar" id="oAddBar" hidden><input class="srch" id="oAdd" placeholder="ضيف صنف للطلب (الكود أو جزء من الاسم)" list="oAddL" style="max-width:340px"><datalist id="oAddL"></datalist><button class="btn sec" id="oAddB">ضيف للطلب</button><span class="msg" id="oAddM"></span></div>
     <details id="oRep" class="notes" hidden><summary>تقرير الأيام: اترفع كام صنف، اتطلب كام، وفاضل كام</summary><div id="oRepB" style="overflow:auto"></div></details>
     <div class="card">
       <h2 id="oT">الطلب اليومي</h2>
@@ -471,10 +472,13 @@ $('trQ').oninput=()=>renderTr();$('trHide').onchange=()=>renderTr();
 let CARRY=new Map();
 function applyOrderScope(after){CARRY=new Map();const chk=Object.assign({},MON.days,CHKD);const RM=new Map(ROWS.map(r=>[String(r.it.code),r]));
   const ticked=(code,from)=>Object.keys(chk).some(d=>d>=from&&chk[d]&&(chk[d][code]||chk[d][String(code)]));
-  if(!MON.busy&&MON.key)after.filter(d=>!B.goLive||d.date>=B.goLive).sort((a,b)=>a.date.localeCompare(b.date)).forEach(d=>['med','cos'].forEach(g=>{if(d.date>=(LD[g]||'')||(d.dept!==g&&d.dept!=='all'))return;
+  if(B&&!MON.busy&&MON.key)after.filter(d=>!B.goLive||d.date>=B.goLive).sort((a,b)=>a.date.localeCompare(b.date)).forEach(d=>['med','cos'].forEach(g=>{if(d.date>=(LD[g]||'')||(d.dept!==g&&d.dept!=='all'))return;
     d.m.forEach((v,c)=>{const r=RM.get(String(c));if(!(v>0)||!r||grp(r.it)!==g||CARRY.has(String(c)))return;const b=d.bal&&d.bal.has(c)?d.bal.get(c):r.bal;
       if(r.t>b+1e-9&&!ticked(c,d.date))CARRY.set(String(c),d.date);});}));
-  ROWS.forEach(r=>{const k=String(r.it.code);r.carry=null;if(r.need<=0)return;if(SOLD.has(r.it.code))return;if(CARRY.has(k)){r.carry=CARRY.get(k);return;}r.need=0;});}
+  // items the admin added to the order by hand stay in it until someone ticks them
+  const FRC=new Map((B?.force||[]).map(x=>[String(x[0]),x[1]]));
+  ROWS.forEach(r=>{const k=String(r.it.code);r.carry=null;r.forced=false;if(r.need<=0)return;if(SOLD.has(r.it.code))return;if(CARRY.has(k)){r.carry=CARRY.get(k);return;}
+    if(FRC.has(k)&&!ticked(r.it.code,FRC.get(k))){r.forced=true;return;}r.need=0;});}
 function deptBar(id,key){if(LOCK){$(id).innerHTML=`<span class="chip on">${DEPT[LOCK]}</span>`;return;}const cnt={all:0};ROWS.forEach(r=>{cnt.all++;cnt[r.it.dept]=(cnt[r.it.dept]||0)+1;});
   $(id).innerHTML=['all','med','cos','sup','unk'].filter(k=>k==='all'||cnt[k]).map(k=>`<button class="chip ${S.dept===k?'on':''}" data-d="${k}">${k==='all'?'كل الأقسام':DEPT[k]}</button>`).join('');
   $(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{S.dept=b.dataset.d;if(!FULL)try{localStorage.setItem('ord-dept',S.dept);}catch(e){}render();});}
@@ -489,7 +493,7 @@ function mergeChk(){const pick=(src,days)=>{const o={};['med','cos'].forEach(g=>
 function yInfo(){if(!B?.lastDay)return null;const sold=new Map(),pb=new Map(),ps=new Map();
   ['med','cos'].forEach(g=>{const on=d=>!d.h&&(d.dept===g||d.dept==='all');DAYS.filter(d=>on(d)&&d.date===LD[g]).forEach(d=>d.m.forEach((v,c)=>sold.set(c,(sold.get(c)||0)+v)));DAYS.filter(d=>on(d)&&d.date===PD[g]).forEach(d=>{d.bal&&d.bal.forEach((v,c)=>pb.set(c,v));d.m.forEach((v,c)=>ps.set(c,(ps.get(c)||0)+v));});});return{sold,pb,ps};}
 // ordered on the previous sheet of its department, and this sheet shows the very same sale and balance for it as that sheet (nothing came in since): any change means stock moved, so no tag
-const cTag=r=>r.carry?` <span class="tag t-yest" title="ظهر في طلب يوم ${r.carry} ومحدش علّم عليه">من ${+r.carry.slice(8)}/${+r.carry.slice(5,7)}</span>`:'';
+const cTag=r=>r.forced?' <span class="tag t-new">مضاف يدوي</span>':r.carry?` <span class="tag t-yest" title="ظهر في طلب يوم ${r.carry} ومحدش علّم عليه">من ${+r.carry.slice(8)}/${+r.carry.slice(5,7)}</span>`:'';
 function yTag(r,k,Y){const y=CHKY[r.it.code];if(!y||k||!Y)return'';const c=r.it.code,sd=Y.sold.get(c)||0;if(sd<=0||!Y.pb.has(c))return'';if(Math.abs(sd-(Y.ps.get(c)||0))>1e-9||Math.abs(r.bal-Y.pb.get(c))>1e-9)return'';return'<span class="tag t-yest">اتطلب امبارح ولسه موصلش</span>';}
 // per sheet day and department: items in that day's sheet, how many needed ordering then, how many got ✓, and which were left
 function renderDayRep(){const box=$('oRep');if(!FULL||!B){box.hidden=true;return;}const ms=(B.lastDay||today()).slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);
@@ -502,7 +506,14 @@ function renderDayRep(){const box=$('oRep');if(!FULL||!B){box.hidden=true;return
     out.push({date:d.date,g,up,need,done,left});}));
   out.sort((a,b)=>b.date.localeCompare(a.date)||a.g.localeCompare(b.g));box.hidden=!out.length;
   $('oRepB').innerHTML=`<table><thead><tr><th>اليوم</th><th>القسم</th><th class="n">اترفع في الشيت</th><th class="n">كان محتاج يتطلب</th><th class="n">اتطلب ✓</th><th class="n">ما اتطلبش</th><th></th></tr></thead><tbody>${out.map(x=>`<tr><td>${x.date}</td><td>${DEPT[x.g]}</td><td class="n">${nf0.format(x.up)}</td><td class="n">${nf0.format(x.need)}</td><td class="n" style="color:var(--green)">${nf0.format(x.done)}</td><td class="n" style="color:${x.left.length?'var(--red)':'inherit'}">${nf0.format(x.left.length)}</td><td>${x.left.length?`<details><summary>الأصناف</summary><small>${x.left.map(esc).join('، ')}</small></details>`:''}</td></tr>`).join('')}</tbody></table>`;}
-function renderOrder(){renderDayRep();{const n=TRX.filter(r=>inDept(r)&&!r.tr.done).length,el=$('oTr');el.hidden=!n;if(n)el.innerHTML=`🔁 <b>${nf0.format(n)} صنف</b> موجودين راكد أو زيادة في فرع تاني، فاتشالوا من الطلب واتنقلوا لتاب <a href="#" id="oTrGo">«التحويلات»</a>.`;const g=$('oTrGo');if(g)g.onclick=e=>{e.preventDefault();S.tab='tr';showTab();};}const Y=yInfo();
+async function forceAdd(){const q=$('oAdd').value.trim().toLowerCase(),m=$('oAddM');if(!q||!B)return;
+  const L=ROWS.filter(r=>String(r.it.code)===q||r.it.name.toLowerCase().includes(q));const r=L.find(x=>String(x.it.code)===q)||L[0];
+  if(!r){m.className='msg err';m.textContent='مش لاقي الصنف';return;}if(L.length>1&&String(r.it.code)!==q&&!L.every(x=>x===r)){$('oAddL').innerHTML=L.slice(0,20).map(x=>`<option value="${esc(x.it.code)}">${esc(x.it.name)}</option>`).join('');m.className='msg err';m.textContent=`فيه ${L.length} صنف بالاسم ده، اختار الكود من القايمة`;return;}
+  const tgt=(r.t||0),bal=r.bal||0;if(tgt<=bal+1e-9){m.className='msg err';m.textContent=`${r.it.name}: رصيده (${fq(bal)}) مغطي المطلوب (${fq(tgt)})، فمفيش حاجة تتطلب`;return;}
+  const day=dayOf(r.it.code)||today();const F=(B.force||[]).filter(x=>String(x[0])!==String(r.it.code)).concat([[r.it.code,day]]).slice(-200);
+  await brRef(B.id).update({force:F});B.force=F;$('oAdd').value='';m.className='msg ok';m.textContent=`اتضاف ${r.it.name} للطلب`;render();}
+$('oAddB').onclick=()=>forceAdd().catch(e=>{$('oAddM').className='msg err';$('oAddM').textContent=e.message;});
+function renderOrder(){renderDayRep();$('oAddBar').hidden=!FULL;{const n=TRX.filter(r=>inDept(r)&&!r.tr.done).length,el=$('oTr');el.hidden=!n;if(n)el.innerHTML=`🔁 <b>${nf0.format(n)} صنف</b> موجودين راكد أو زيادة في فرع تاني، فاتشالوا من الطلب واتنقلوا لتاب <a href="#" id="oTrGo">«التحويلات»</a>.`;const g=$('oTrGo');if(g)g.onclick=e=>{e.preventDefault();S.tab='tr';showTab();};}const Y=yInfo();
   const q=$('oQ').value.trim().toLowerCase(),hide=$('oHide').checked;const ST=started();
   let L=ROWS.filter(r=>r.need>0&&inDept(r)&&inOrder(r,ST));
   const byC={};L.forEach(r=>byC[r.c]=(byC[r.c]||0)+1);
