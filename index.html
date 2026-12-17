@@ -472,7 +472,8 @@ $('trQ').oninput=()=>renderTr();$('trHide').onchange=()=>renderTr();
 let CARRY=new Map();
 function applyOrderScope(after){CARRY=new Map();const chk=Object.assign({},MON.days,CHKD);const RM=new Map(ROWS.map(r=>[String(r.it.code),r]));
   const ticked=(code,from)=>Object.keys(chk).some(d=>d>=from&&chk[d]&&(chk[d][code]||chk[d][String(code)]));
-  if(B&&!MON.busy&&MON.key)after.filter(d=>!B.goLive||d.date>=B.goLive).sort((a,b)=>a.date.localeCompare(b.date)).forEach(d=>['med','cos'].forEach(g=>{if(d.date>=(LD[g]||'')||(d.dept!==g&&d.dept!=='all'))return;
+  // days before the last rules change don't carry over: their needs were judged by the old rules
+  if(B&&!MON.busy&&MON.key)after.filter(d=>(!B.goLive||d.date>=B.goLive)&&(!B.rulesAt||d.date>=B.rulesAt)).sort((a,b)=>a.date.localeCompare(b.date)).forEach(d=>['med','cos'].forEach(g=>{if(d.date>=(LD[g]||'')||(d.dept!==g&&d.dept!=='all'))return;
     d.m.forEach((v,c)=>{const r=RM.get(String(c));if(!(v>0)||!r||grp(r.it)!==g||CARRY.has(String(c)))return;const b=d.bal&&d.bal.has(c)?d.bal.get(c):r.bal;
       if(r.t>b+1e-9&&!ticked(c,d.date))CARRY.set(String(c),d.date);});}));
   // items the admin added to the order by hand stay in it until someone ticks them
