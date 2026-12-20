@@ -132,7 +132,7 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
       <div id="aHints" style="margin-top:10px"></div>
       <div class="bar" style="margin-top:10px"><button class="btn sec" id="aXls">تحميل Excel بتفاصيل الأصناف</button></div>
       <h3 style="margin-top:16px">التحويلات بين الفروع (الشهر ده)</h3><div class="kpis" id="aTr"></div>
-      <h3 style="margin-top:16px">الإكسبير: بيقل ولا لأ؟</h3><div class="kpis" id="aEx"></div><div class="scroll"><table id="aExT"></table></div></div>
+      <h3 style="margin-top:16px">الرواكد والزيادة والإكسبير: بيقلّوا ولا لأ؟</h3><p style="color:var(--mut);margin:0 0 6px">البرنامج بيسجل الأرقام دي كل يوم لوحده (لكل الأقسام، بالتكلفة). لما تعلّم ✓ على تحويل، الكمية بتتخصم من الفرع اللي طالعة منه وتتضاف للفرع اللي رايحة له لحد ما ييجي شيت فيه رصيد الصنف.</p><div class="kpis" id="aSt"></div><div id="aStC" style="margin:6px 0 10px"></div><div class="scroll"><table id="aStT"></table></div><h3 style="margin-top:16px">الإكسبير: بيقل ولا لأ؟</h3><div class="kpis" id="aEx"></div><div class="scroll"><table id="aExT"></table></div></div>
   </section>
 
   <section data-v="exp" hidden>
@@ -298,7 +298,7 @@ auth.onAuthStateChanged(async u=>{if(!u){if(readyUid){location.reload();return;}
 
 </script>
 <script>
-/* v8 */
+/* v10 */
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -677,7 +677,7 @@ function renderMoney(){const el=$('money');if(!FULL||!B||!ITEMS.size){el.hidden=
   renderNotes(st,days,ms);
   const cc=n=>`<small style="font-weight:400;color:var(--mut)"> · تكلفة ${nf0.format(n)}</small>`;
   el.innerHTML=`<span>المخزون بسعر الجمهور<b>${nf0.format(st)}</b>${cc(sc)}</span><span>طلبيات ${mn} بسعر الجمهور<b>${MON.busy?'…':nf0.format(mo)}</b>${MON.busy?'':cc(moc)}</span>${B.lastDay?`<span>منها آخر شيت<b>${nf0.format(td)}</b>${cc(tdc)}</span>`:''}`;}
-function render(){if(B){const ms=(B.lastDay||today()).slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);}compute();remind();renderMoney();
+function render(){if(B){const ms=(B.lastDay||today()).slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);}compute();remind();renderMoney();saveTrend();
   if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='tr'){deptBar('trDept');renderTr();}else if(S.tab==='ana'){deptBar('aDept');renderAna();}else if(S.tab==='exp'){deptBar('xDept');renderExp();}else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}else if(S.tab==='up')renderUpList();
   $('sub').textContent=B?`${B.name} · ${ITEMS.size?nf0.format(ITEMS.size)+' صنف':'لسه متعملش إعداد'}`:'صيدليات محمد وعبدالرحمن';}
 
@@ -729,6 +729,25 @@ $('xQ').oninput=()=>renderExp();
 // the download follows the period button that's on (and the department and search), named after it
 $('xXls').onclick=()=>{const w=S.xwin||'all',q=$('xQ').value.trim().toLowerCase();const L=expRows().filter(x=>inDept(x.r)&&EXPW[w](x)&&matchQ(x.r,q));
   saveXlsx(`اكسبير_${B?.name||''}_${EXPN[w].replace(/ /g,'_')}.xlsx`,[['الفترة','الكود','الصنف','القسم','النوع','الصلاحية','الكمية','هيتباع لحد الصلاحية','في خطر','التكلفة','الجمهور']].concat(L.map(x=>[Object.keys(EXPN).find(k=>k!=='all'&&EXPW[k](x))&&EXPN[Object.keys(EXPN).find(k=>k!=='all'&&EXPW[k](x))],x.r.it.code,x.r.it.name,DEPT[grp(x.r.it)],CLS[x.r.c]?.[0]||'',x.ym,x.q,+x.can.toFixed(2),+x.risk.toFixed(2),Math.round(x.cost),Math.round(x.price)])));};
+// daily snapshot per store: stagnant / surplus / expiry at risk, so the analysis page can show whether they shrink day by day
+// a day whose numbers came out empty (prices or expiry dates not loaded yet that day) isn't a real reading: leave it out of comparisons
+const okE=h=>h&&(h[1]+h[2]+h[3]+h[4])>0,okS=h=>h&&!(h[1]>0&&h[3]===0);
+const parseH=h=>{if(typeof h==='string'){try{return JSON.parse(h);}catch(e){return[];}}return Array.isArray(h)?h:[];};
+function stkVals(){let dn=0,dq=0,dc=0,dp=0,on=0,oq=0,oc=0,op=0;ROWS.forEach(r=>{const it=r.it;if(r.c==='dead'&&r.bal>0){dn++;dq+=r.bal;dc+=r.bal*(it.cost||0);dp+=r.bal*(it.price||0);}if(r.extra>0){on++;oq+=r.extra;oc+=r.extra*(it.cost||0);op+=r.extra*(it.price||0);}});
+  const R=Math.round;return[today(),dn,R(dq),R(dc),R(dp),on,R(oq),R(oc),R(op)];}
+function expVals(){const X=expRows();const W={exp:x=>x.days<=0,m3:x=>x.days>0&&x.days<=92,m6:x=>x.days>92&&x.days<=183,m12:x=>x.days>183};return[today()].concat(['exp','m3','m6','m12'].map(k=>Math.round(X.filter(W[k]).reduce((a,x)=>a+x.cost,0))));}
+function upH(h,row){h=parseH(h).slice();const L=h[h.length-1];if(L&&L[0]===row[0]){if(JSON.stringify(L)===JSON.stringify(row))return null;h[h.length-1]=row;}else h.push(row);return h.slice(-180);}
+let TRT=null;
+function saveTrend(){if(!B||!ITEMS.size||!FULL||!B.lastDay)return;clearTimeout(TRT);const id=B.id;
+  TRT=setTimeout(()=>{if(!B||B.id!==id||!ROWS.length)return;const u={};const a=upH(B.stkHist,stkVals());if(a){u.stkHist=a;B.stkHist=a;}
+    if(B.exp){const e=upH(B.expHist,expVals());if(e){u.expHist=e;B.expHist=e;}}if(Object.keys(u).length){brRef(id).update(u).catch(()=>{});if(S.tab==='ana')renderAna();}},3000);}
+// small line chart of the daily totals (stagnant, surplus, expiry at risk)
+function trendSvg(rows){if(rows.length<2)return'';const W=720,H=180,p=34,ser=[['الراكد',1,'#C2412D'],['الزيادة',2,'#D08A16'],['الإكسبير في خطر',3,'#0B7A80']];
+  const mx=Math.max(1,...rows.flatMap(r=>[r[1],r[2],r[3]]));const x=i=>p+i*(W-2*p)/(rows.length-1),y=v=>H-24-(v/mx)*(H-44);
+  const lines=ser.map(([n,k,c])=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${rows.map((r,i)=>x(i).toFixed(1)+','+y(r[k]).toFixed(1)).join(' ')}"/>`+rows.map((r,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(r[k]).toFixed(1)}" r="3" fill="${c}"><title>${n} ${r[0]}: ${nf0.format(r[k])}</title></circle>`).join('')).join('');
+  const lab=rows.map((r,i)=>i===0||i===rows.length-1||rows.length<=10?`<text x="${x(i).toFixed(1)}" y="${H-6}" font-size="11" text-anchor="middle" fill="#5B7072">${r[0].slice(5)}</text>`:'').join('');
+  const leg=ser.map(([n,,c])=>`<span style="display:inline-flex;align-items:center;gap:5px;margin-inline-end:14px;font-size:13px"><i style="width:14px;height:3px;background:${c};display:inline-block"></i>${n}</span>`).join('');
+  return`<div>${leg}</div><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto" direction="ltr"><line x1="${p}" x2="${W-p}" y1="${H-24}" y2="${H-24}" stroke="#DCEAEA"/>${lines}${lab}</svg>`;}
 // analysis per store: capital turnover since the month's stock, and per item type whether items run out or carry boxes that never move
 function anaRows(from){const ref=B.refAt||B.setupAt||'';const D=DAYS.filter(d=>!d.h&&d.date>ref&&d.date>=from);const obs=new Map();
   D.forEach(d=>d.bal&&d.bal.forEach((v,c)=>{const k=String(c);if(!obs.has(k))obs.set(k,[]);obs.get(k).push(v);}));
@@ -761,12 +780,23 @@ function renderAna(){if(!B)return;$('aT').textContent=`تحليل الطلبيا
    if(wait.length)H.push(['warn',`فيه ${wait.length} صنف ممكن ييجوا من فروع تانية بدل الشراء (${f0(wC)} جنيه) ولسه محدش علّم عليهم في تاب «التحويلات».`]);}
   // expiry trend: today's at-risk value is saved once a day per store, and compared with earlier days
   {const X=expRows();const W={exp:x=>x.days<=0,m3:x=>x.days>0&&x.days<=92,m6:x=>x.days>92&&x.days<=183,m12:x=>x.days>183};const v={};Object.keys(W).forEach(k=>v[k]=Math.round(X.filter(W[k]).reduce((a,x)=>a+x.cost,0)));
-   let hist=B.expHist||[];if(typeof hist==='string'){try{hist=JSON.parse(hist);}catch(e){hist=[];}}const td=today();
-   if(B.exp&&(!hist.length||hist[hist.length-1][0]!==td)){hist=hist.concat([[td,v.exp,v.m3,v.m6,v.m12]]).slice(-60);B.expHist=hist;brRef(B.id).update({expHist:hist}).catch(()=>{});}
+   const hist=parseH(B.expHist).filter(okE);
    const first=hist[0];const dlt=(a,b)=>{const d=a-b;return d===0?'':` <small style="color:${d>0?'var(--red)':'var(--green)'}">(${d>0?'+':''}${f0(d)} من ${first[0].slice(5)})</small>`;};
    $('aEx').innerHTML=B.exp?[['exp','منتهي'],['m3','خلال 3 شهور'],['m6','3 لـ 6 شهور'],['m12','6 لـ 12 شهر']].map(([k,l],i)=>`<div class="kpi"><b>${f0(v[k])}${first?dlt(v[k],first[i+1]):''}</b><span>${l} (تكلفة في خطر)</span></div>`).join(''):'<p class="empty">مفيش تواريخ صلاحية متسجلة للفرع ده.</p>';
    $('aExT').innerHTML=hist.length>1?'<thead><tr><th>اليوم</th><th class="n">منتهي</th><th class="n">خلال 3 شهور</th><th class="n">3–6</th><th class="n">6–12</th><th class="n">الإجمالي</th></tr></thead><tbody>'+hist.slice(-10).reverse().map(h=>`<tr><td>${h[0]}</td><td class="n">${f0(h[1])}</td><td class="n">${f0(h[2])}</td><td class="n">${f0(h[3])}</td><td class="n">${f0(h[4])}</td><td class="n"><b>${f0(h[1]+h[2]+h[3]+h[4])}</b></td></tr>`).join('')+'</tbody>':'';
    if(first&&hist.length>1){const a=first[1]+first[2]+first[3]+first[4],b=v.exp+v.m3+v.m6+v.m12;H.push([b<a?'good':'warn',`الإكسبير في خطر ${b<a?'قل':'ما قلش'}: من ${f0(a)} يوم ${first[0]} لـ ${f0(b)} النهارده.`]);}}
+  // stagnant & surplus trend: today against yesterday's row and the first row
+  {const sh=parseH(B.stkHist).filter(okS),eh=new Map(parseH(B.expHist).filter(okE).map(h=>[h[0],h[1]+h[2]+h[3]+h[4]]));const cur=stkVals(),prev=sh.filter(h=>h[0]<cur[0]).pop(),first=sh[0]&&sh[0][0]<cur[0]?sh[0]:null;
+   const ec=B.exp?expVals():null,eNow=ec?ec[1]+ec[2]+ec[3]+ec[4]:null,ePrev=prev?eh.get(prev[0]):null,eFirst=first?eh.get(first[0]):null;
+   const dd=(a,b,lbl)=>b==null?'':(()=>{const d=a-b;return`<small style="display:block;font-size:12px;font-weight:600;color:${d>0?'var(--red)':d<0?'var(--green)':'var(--mut)'}">${d===0?'زي':d>0?'زاد '+f0(d):'قل '+f0(-d)} ${lbl}</small>`;})();
+   const box=(v,a,b,l)=>`<div class="kpi"><b>${f0(v)}${dd(v,a,'عن '+(prev?prev[0].slice(5):''))}${first&&first!==prev?dd(v,b,'من '+first[0].slice(5)):''}</b><span>${l}</span></div>`;
+   $('aSt').innerHTML=box(cur[3],prev&&prev[3],first&&first[3],`الراكد · ${nf0.format(cur[1])} صنف · ${nf0.format(cur[2])} علبة`)+box(cur[7],prev&&prev[7],first&&first[7],`الزيادة · ${nf0.format(cur[5])} صنف · ${nf0.format(cur[6])} علبة`)+(eNow!=null?box(eNow,ePrev,eFirst,'الإكسبير في خطر (كل الفترات)'):'');
+   const all=sh.filter(h=>h[0]<cur[0]).concat([cur]);const rows=all.map(h=>[h[0],h[3],h[7],h[0]===cur[0]?(eNow||0):(eh.get(h[0])||0)]);
+   $('aStC').innerHTML=rows.length>1?trendSvg(rows.slice(-60)):`<p class="note" style="margin:0">التسجيل اليومي بدأ النهارده (${cur[0]}). من بكرة هتلاقي هنا مقارنة بامبارح ورسم بيوضح الأرقام نازلة ولا لأ.</p>`;
+   const R2=all.slice(-14).reverse();
+   $('aStT').innerHTML=R2.length>1?'<thead><tr><th>اليوم</th><th class="n">راكد (صنف)</th><th class="n">راكد (علب)</th><th class="n">قيمة الراكد</th><th class="n">زيادة (علب)</th><th class="n">قيمة الزيادة</th><th class="n">إكسبير في خطر</th><th class="n">التغيير عن اليوم اللي قبله</th></tr></thead><tbody>'+R2.map((h,i)=>{const o=R2[i+1],e=h[0]===cur[0]?eNow:eh.get(h[0]),eo=o?eh.get(o[0]):null;const ch=o?(h[3]+h[7]+(e||0))-(o[3]+o[7]+(eo||0)):null;
+     return`<tr><td>${h[0]}</td><td class="n">${nf0.format(h[1])}</td><td class="n">${nf0.format(h[2])}</td><td class="n">${f0(h[3])}</td><td class="n">${nf0.format(h[6])}</td><td class="n">${f0(h[7])}</td><td class="n">${e!=null?f0(e):'–'}</td><td class="n" style="color:${ch>0?'var(--red)':ch<0?'var(--green)':'inherit'}">${ch==null?'':ch>0?'+'+f0(ch):f0(ch)}</td></tr>`;}).join('')+'</tbody>':'';
+   if(first){const a=first[3]+first[7],b=cur[3]+cur[7];H.push([b<a?'good':'warn',`الراكد والزيادة ${b<a?'قلّوا':'ما قلّوش'}: من ${f0(a)} يوم ${first[0]} لـ ${f0(b)} النهارده (بالتكلفة).`]);}}
   $('aHints').innerHTML='<h3>اقتراحات</h3><ul class="notes" style="padding-inline-start:20px">'+H.map(([c,t])=>`<li class="${c==='bad'?'bad':c==='warn'?'warn':'good'}">${esc(t)}</li>`).join('')+'</ul>';}
 $('aFrom').onchange=()=>renderAna();
 $('aXls').onclick=()=>{if(!B)return;const A=anaRows($('aFrom').value||'').filter(x=>inDept(x.r));saveXlsx(`تحليل_${B.name}_${today()}.xlsx`,[['الكود','الصنف','القسم','النوع','بيع الشهر','المطلوب','مرات الظهور','أقل رصيد','صفّر؟','علب واقفة','قيمتها (تكلفة)']].concat(A.map(x=>[x.r.it.code,x.r.it.name,DEPT[grp(x.r.it)],CLS[x.r.c][0],+(x.r.it.avg*30.4).toFixed(1),x.T,x.n,x.mn,x.fell?'أيوه':'',x.idle,Math.round(x.idleCost)])));};
