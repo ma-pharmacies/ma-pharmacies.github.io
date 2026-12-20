@@ -408,7 +408,10 @@ async function loadBranch(id){
   {const nh=DAYS.filter(d=>!d.h).map(d=>d.date).sort();B.lastDay=nh.length?nh[nh.length-1]:null;}// the latest daily sheet that really exists
   // each department has its own order day: the latest sheet of that department (a medicines sheet today doesn't move the cosmetics order, and the reverse)
   ['med','cos'].forEach(g=>{const ds=[...new Set(DAYS.filter(d=>!d.h&&(d.dept===g||d.dept==='all')).map(d=>d.date))].sort();LD[g]=ds[ds.length-1]||null;PD[g]=ds[ds.length-2]||null;});
-  applyAdj(B,BAL,g=>LD[g]||'');
+  const SEEN=balSeen(DAYS,B.refAt||B.setupAt||'');applyAdj(B,BAL,SEEN);
+  // transfers ticked on an earlier sheet day that no newer sheet has settled yet: their ticks are read from that day, so they still show as done
+  CHKOLD={};PEND=new Map();{const curD=new Set(Object.values(LD).filter(Boolean));(B.adj||[]).forEach(([aid,code,d,date])=>{if(!(d>0)||!(date>=SEEN(code)))return;const day=String(aid).split('|')[1];if(!day||curD.has(day))return;PEND.set(String(code),{day,q:d});});
+    for(const day of new Set([...PEND.values()].map(x=>x.day))){const y=await withTimeout(brRef(id).collection('checks').doc(day).get()).catch(()=>null);CHKOLD[day]=y&&y.exists?(y.data().c||{}):{};}}
   const cur=[...new Set(Object.values(LD).filter(Boolean))],prv=[...new Set(Object.values(PD).filter(Boolean))];
   for(const d of prv){const y=await withTimeout(brRef(id).collection('checks').doc(d).get()).catch(()=>null);CHKYD[d]=y&&y.exists?(y.data().c||{}):{};}mergeChk();
   if(cur.length){let first=true;const timer=setTimeout(()=>setStatus('العلامات ممكن تكون مش محدّثة (مفيش اتصال)','err'),10000);
@@ -435,22 +438,29 @@ function compute(){const R=rules();ROWS=[];const ld=DAYS[0]?.date;const after=DA
 // (the whole item leaves the purchase order; only what the other store can spare is moved)
 let OTH=[],OTHK='',TRX=[],OTHSKIP=[],TROUT={n:0,cost:0};
 // stock moved by a ticked transfer: kept on each store as [id, code, ±qty, date] and added to its balance until a newer daily sheet of that department brings the real balance
-function applyAdj(br,bal,ldOf){(br.adj||[]).forEach(([id,code,d,date])=>{const it=ITEMS.get(code);const g=it?grp(it):'med';if(date>=ldOf(g))bal.set(code,+((bal.get(code)||0)+d).toFixed(3));});}
+// a transfer stays added to the balance until a daily sheet dated after it carries that item's real balance (or a new stock upload);
+// a sheet that doesn't list the item (it wasn't sold) says nothing about it, so the transfer stays
+function balSeen(days,ref){const m=new Map();(days||[]).forEach(d=>{if(d.h||!d.bal)return;d.bal.forEach((v,c)=>{const k=String(c);if(!(m.get(k)>=d.date))m.set(k,d.date);});});
+  return c=>{const s=m.get(String(c))||'';return ref&&ref>s?ref:s;};}
+function applyAdj(br,bal,seen){(br.adj||[]).forEach(([id,code,d,date])=>{if(date>=seen(code))bal.set(code,+((bal.get(code)||0)+d).toFixed(3));});}
+let CHKOLD={},PEND=new Map();
 async function moveStock(brId,id,code,d,on){const ref=brRef(brId);const x=(await ref.get()).data()||{};let L=(x.adj||[]).filter(a=>a[0]!==id);if(on)L.push([id,code,d,today()]);
   const cut=addDays(today(),-45);L=L.filter(a=>a[3]>=cut);await ref.update({adj:L});if(brId===B.id)B.adj=L;}
 async function loadOthers(id){OTHK=id;OTH=[];OTHSKIP=[];TROUT={n:0,cost:0};const out=[];const ms=today().slice(0,8)+'01';for(const b of BR.filter(b=>b.id!==id)){try{
     try{const cq=await brRef(b.id).collection('checks').where('date','>=',ms).get();cq.docs.forEach(d=>Object.entries(d.data().c||{}).forEach(([c,v])=>{if(v.tr===id){TROUT.n++;TROUT.cost+=(v.q||0)*((itemOf(c)||{}).cost||0);}}));}catch(e){}
-    const [ii,bb,bd]=await Promise.all([brRef(b.id).collection('items').get(),brRef(b.id).collection('bal').get(),brRef(b.id).get()]);const x=bd.data()||{};
+    const [ii,bb,bd,dq]=await Promise.all([brRef(b.id).collection('items').get(),brRef(b.id).collection('bal').get(),brRef(b.id).get(),brRef(b.id).collection('days').where('date','>=',addDays(today(),-46)).get().catch(()=>null)]);const x=bd.data()||{};
+    const odays=dq?dq.docs.map(d=>{const y=d.data();return{date:y.date,h:!!y.h,bal:y.b?new Map(y.b.map(r=>[r[0],r[1]])):null};}):null;
     // a store whose sales history isn't set up yet can't tell stagnant from selling stock, so it isn't used as a source
     if(!x.setupAt&&!x.refAt){OTHSKIP.push(b.name);continue;}
-    const R=Object.assign({},DEF,x.rules||{}),fix=new Map((x.fix||[]).map(f=>[f[0],f[1]])),bal=new Map(),av=new Map();bb.docs.forEach(d=>(d.data().rows||[]).forEach(r=>bal.set(r[0],r[1])));applyAdj(x,bal,()=>x.lastDay||'');
+    const R=Object.assign({},DEF,x.rules||{}),fix=new Map((x.fix||[]).map(f=>[f[0],f[1]])),bal=new Map(),av=new Map();bb.docs.forEach(d=>(d.data().rows||[]).forEach(r=>bal.set(r[0],r[1])));applyAdj(x,bal,odays?balSeen(odays,x.refAt||x.setupAt||''):()=>x.lastDay||'');
     ii.docs.forEach(d=>(d.data().rows||[]).forEach(r=>{const code=r[0],q=bal.get(code)||0;if(q<1-1e-9)return;const T=fix.has(code)?fix.get(code):(r[8]||0);let a=0,why='';
       if(r[9]==='dead'){a=Math.floor(q+1e-9);why='راكد';}else{const ov=r[2]==='cos'&&x.rulesCos&&x.rulesCos.over!=null?x.rulesCos.over:R.over,keep=Math.max(T,Math.ceil((r[3]||0)*ov-1e-9));if(q-keep>=1){a=Math.floor(q-keep+1e-9);why='زيادة';}}
       if(a>0)av.set(code,{a,why,bal:q});}));out.push({id:b.id,name:b.name,av});}catch(e){}}
   if(OTHK===id){OTH=out;render();}}
 function applyTransfers(){TRX=[];ROWS.forEach(r=>r.tr=null);const used=new Map();
-  ROWS.forEach(r=>{const k=r.it.code,ck=CHK[k]||CHK[String(k)];
-    if(ck&&ck.tr){r.tr={src:ck.tr,name:ck.trn||'',q:ck.q,why:ck.why||'',need:r.need,done:true};r.need=0;TRX.push(r);return;}
+  ROWS.forEach(r=>{const k=r.it.code;let ck=CHK[k]||CHK[String(k)],oday=null;
+    if(!ck){const p=PEND.get(String(k)),o=p&&CHKOLD[p.day];const c2=o&&(o[k]||o[String(k)]);if(c2&&c2.tr){ck=c2;oday=p.day;}}
+    if(ck&&ck.tr){r.tr={src:ck.tr,name:ck.trn||'',q:ck.q,why:ck.why||'',need:r.need,done:true,day:oday};r.need=0;TRX.push(r);return;}
     if(r.need<=0||ck||r.man)return;let best=null;
     OTH.forEach(b=>{const x=b.av.get(k);if(!x)return;const left=x.a-(used.get(b.id+'|'+k)||0);if(left>0&&(!best||left>best.left))best={b,x,left};});
     if(!best)return;const q=Math.min(r.need,best.left);used.set(best.b.id+'|'+k,(used.get(best.b.id+'|'+k)||0)+q);
@@ -464,7 +474,7 @@ function renderTr(){if(!B)return;$('trT').textContent=`التحويلات لـ $
   $('trMsg').textContent=`${nf0.format(all.length)} صنف · اتعلّم على ${nf0.format(done)} · فاضل ${nf0.format(all.length-done)}`;
   $('trL').innerHTML=[...G.entries()].map(([src,rows])=>{const nm=rows[0].tr.name||src;return`<div style="margin-top:14px"><div class="bar"><h3 style="margin:0">من ${esc(nm)} ← ${esc(B.name)} <small style="color:var(--mut)">(${rows.length} صنف)</small></h3><button class="btn sec" data-trx="${esc(src)}">تحميل Excel</button></div>
     <div class="scroll"><table><thead><tr><th>✓</th><th>الصنف</th>${FULL?'<th>القسم</th><th class="n">محتاج</th><th>عند '+esc(nm)+'</th>':''}<th class="n">يتحوّل</th></tr></thead><tbody>${rows.map(r=>{const k=r.it.code,ck=!!r.tr.done;
-      return`<tr class="${ck?'done':''}"><td><input type="checkbox" class="ck" data-code="${esc(k)}" data-q="${r.tr.q}" data-tr="${esc(src)}" data-trn="${esc(nm)}" data-why="${esc(r.tr.why)}" ${ck?'checked':''}></td><td class="nm">${esc(r.it.name)}${FULL?` <small style="color:var(--mut)">${esc(k)}</small>`:''}</td>${FULL?`<td>${DEPT[grp(r.it)]}</td><td class="n">${r.tr.done?'':fq(r.tr.need)}</td><td>${r.tr.done?'':`${esc(r.tr.why)} · رصيد ${fq(r.tr.obal)}`}</td>`:''}<td class="n q">${fq(r.tr.q)}</td></tr>`;}).join('')}</tbody></table></div></div>`;}).join('')||'<p class="empty">مفيش أصناف تتحوّل دلوقتي.</p>';$('trL').insertAdjacentHTML('afterbegin',skipNote);
+      return`<tr class="${ck?'done':''}"><td><input type="checkbox" class="ck" data-code="${esc(k)}" data-q="${r.tr.q}" data-tr="${esc(src)}" data-trn="${esc(nm)}" data-why="${esc(r.tr.why)}"${r.tr.day?` data-day="${esc(r.tr.day)}"`:''} ${ck?'checked':''}></td><td class="nm">${esc(r.it.name)}${FULL?` <small style="color:var(--mut)">${esc(k)}</small>`:''}</td>${FULL?`<td>${DEPT[grp(r.it)]}</td><td class="n">${r.tr.done?'':fq(r.tr.need)}</td><td>${r.tr.done?'':`${esc(r.tr.why)} · رصيد ${fq(r.tr.obal)}`}</td>`:''}<td class="n q">${fq(r.tr.q)}</td></tr>`;}).join('')}</tbody></table></div></div>`;}).join('')||'<p class="empty">مفيش أصناف تتحوّل دلوقتي.</p>';$('trL').insertAdjacentHTML('afterbegin',skipNote);
   $('trL').querySelectorAll('input.ck').forEach(cb=>cb.onchange=()=>toggle(cb));
   $('trL').querySelectorAll('[data-trx]').forEach(b=>b.onclick=()=>{const src=b.dataset.trx,rows=TRX.filter(r=>r.tr.src===src&&inDept(r));const nm=rows[0]?.tr.name||'';
     saveXlsx(`تحويل_من_${nm}_الى_${B.name}_${B.lastDay||today()}.xlsx`,[['الكود','الصنف','الكمية','من فرع','إلى فرع','السبب']].concat(rows.map(r=>[r.it.code,r.it.name,r.tr.q,nm,B.name,r.tr.why])));});}
@@ -545,9 +555,10 @@ function renderOrder(){renderDayRep();$('oAddBar').hidden=!FULL;{const n=TRX.fil
 }
 let wq=Promise.resolve();
 function toggle(cb){const code=cb.dataset.code,on=cb.checked;if(!B?.lastDay){cb.checked=!on;$('oMsg').className='msg err';$('oMsg').textContent='ارفع شيت يومي الأول';return;}
-  const day=dayOf(code),ref=brRef(B.id).collection('checks').doc(day);const prevState=CHK[code];
+  const old=!!cb.dataset.day,day=cb.dataset.day||dayOf(code),ref=brRef(B.id).collection('checks').doc(day);const prevState=CHK[code];
   const ent={q:+cb.dataset.q,u:me,n:MYNAME,t:Date.now()};if(cb.dataset.tr){ent.tr=cb.dataset.tr;ent.trn=cb.dataset.trn||'';ent.why=cb.dataset.why||'';}
-  if(on)CHK[code]=ent;else delete CHK[code];{const c=Object.assign({},CHKD[day]||{});if(on)c[code]=CHK[code];else delete c[code];CHKD[day]=c;}render();
+  if(old){if(!on){const o=Object.assign({},CHKOLD[day]||{});delete o[code];CHKOLD[day]=o;PEND.delete(String(code));}}
+  else{if(on)CHK[code]=ent;else delete CHK[code];{const c=Object.assign({},CHKD[day]||{});if(on)c[code]=CHK[code];else delete c[code];CHKD[day]=c;}}render();
   wq=wq.then(async()=>{try{const s=await ref.get();if(!s.exists)await ref.set({date:day,c:{}});
       if(on)await ref.update({c:{[code]:ent}});
       else{const cur=Object.assign({},(await ref.get()).data()?.c||{});delete cur[code];await ref.set({date:day,c:cur});}
