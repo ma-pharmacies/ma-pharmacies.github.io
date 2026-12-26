@@ -210,6 +210,7 @@ body.m-data .banner,body.m-data .filters,body.m-data .bar2,body.m-data .foot{dis
       <button role="tab" data-t="tgt"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>Target 2027</button>
       <button role="tab" data-t="acc">شاشة المحاسب</button>
       <button role="tab" data-t="ccin">إدخال الكول سنتر</button>
+      <button role="tab" data-t="adm">إدارة الصيدلية</button>
     </div>
     <span class="hint" id="hint"></span>
   </div>
@@ -355,6 +356,7 @@ body.m-data .banner,body.m-data .filters,body.m-data .bar2,body.m-data .foot{dis
   </section>
 
   <!-- TARGET 2027 -->
+  <section id="sc-adm" hidden></section>
   <section id="sc-tgt" hidden><div class="panel" id="tgNone" hidden></div><div id="tgSlot"></div></section>
 
   <!-- DATA -->
@@ -513,6 +515,143 @@ details.yd{margin-top:8px}details.yd summary{cursor:pointer;color:var(--tm);font
   <div class="tgbar"><div class="bchips" id="bchips"></div><span class="sv" id="sv" role="status" hidden></span></div>
   <main id="view"></main>
 </div></template>
+<template id="adm-tpl"><style>
+.pl th{text-align:center}.pl th.name{text-align:start}.pl td{padding:5px 4px;text-align:center}.pl td.name{text-align:start;padding:5px 8px;line-height:1.35}.mut{color:var(--tm);font-weight:400;font-size:12.5px}
+.scroll .name{position:sticky;inset-inline-start:0;background:#0b3044;z-index:1}
+.ps,.pv{display:block;width:128px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#1b3a4b;color:#fff;font:600 13px Cairo,sans-serif;padding:0 6px;color-scheme:dark;margin:0 auto}.pv{line-height:38px;width:auto;min-width:84px;white-space:nowrap}
+.v-z{color:rgba(255,255,255,.45)}.v-m{background:#8a5a00}.v-e{background:#0b6a8f}.v-n{background:#4a3a94}.v-me{background:#2f6f3e}.v-en{background:#3a4f9c}.v-off{background:#33434d;color:#cfdbe3}.v-lv{background:#8f2f3b}.ps option{background:#12303f;color:#fff}
+tfoot td{font-weight:700;border-bottom:0}tfoot td.zero{color:#ff9c9c}
+.lk{border:0;background:none;color:#8fd3ff;font:600 13.5px Cairo,sans-serif;cursor:pointer;text-decoration:underline;padding:8px 6px}
+.seg small{display:block;font-weight:400;font-size:11.5px;line-height:1.2}#plan .seg button{height:52px;line-height:1.3}.seg{margin-bottom:8px}
+.wr{white-space:normal;min-width:150px}[hidden]{display:none!important}
+</style><div id="tgroot" lang="ar" dir="rtl"><section class="screen"><div class="crumb">إدارة الصيدلية</div><div class="sub">بلان الأسبوع، والخصومات، والساعات الزيادة.</div>
+<div class="ctl" id="ctl"></div><p class="note" id="ld" role="status" style="margin:0 0 10px"></p>
+<div class="t" id="plan" style="margin-bottom:12px"></div><div class="t" id="form" style="margin-bottom:12px"></div><div class="grid" id="hr" style="margin-bottom:12px"></div><div class="t" id="team"></div></section></div></template>
+<script>
+/* pharmacy administration: the weekly shift plan, extra hours and deductions. Its own shadow root, like the target page */
+window.AdmApp=function(host,MA){
+const root=host.attachShadow({mode:'open'}),S=MA.S,ME=MA.me,ADM=ME.role==='admin',CAN=ADM||!!ME.adm;
+root.appendChild(document.getElementById('tgt-tpl').content.querySelector('style').cloneNode(true));
+root.appendChild(document.getElementById('adm-tpl').content.cloneNode(true));
+const $=x=>root.getElementById(x),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f0=n=>(Math.round(n*100)/100).toLocaleString('en-US'),pad=n=>String(n).padStart(2,'0');
+const MON=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],DOW=['السبت','الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة'];
+const PH=[['sabry','صبري'],['noha','نهى حمدان'],['zayed','زايد'],['nazmy','نظمي'],['mokhles','مخلص']].filter(([k])=>MA.D.some(p=>p.k===k));
+const JOB=['صيدلي','مساعد صيدلي','كاشير','دليفري','مدير الفرع','عامل نظافة'];
+const V=[['','—'],['m','صباحي'],['e','إيفنينج'],['n','نايت'],['me','صباحي + إيفنينج'],['en','إيفنينج + نايت'],['off','راحة'],['lv','إجازة']],VN=Object.fromEntries(V);
+const AMT=[['0.25','ربع يوم'],['0.5','نص يوم'],['1','يوم'],['1.5','يوم ونص'],['2','يومين'],['3','3 أيام'],['g','مبلغ بالجنيه']];
+const WHY={d:['تأخير','غياب من غير إذن','عجز كاشير','مخالفة تعليمات','خطأ في الصرف','معاملة عميل'],o:['تغطية زميل غايب','ضغط شغل','جرد']};
+const SH=['الصباحي','الإيفنينج','النايت'],SN=['صباحي','إيفنينج','نايت'];
+const err=c=>c==='permission-denied'?'مش مسموح لك، أو الجدول اتقفل':'محصلش حفظ: '+c;
+/* ---------- weeks run Saturday to Friday. A week opens for the manager on the Thursday before it and closes on its Saturday at 8 in the morning,
+   Cairo time. The Firestore rules decide with the server's clock; the same sums are here only to say so on the screen ---------- */
+const DAY=864e5,wd=id=>Date.UTC(+id.slice(0,4),+id.slice(5,7)-1,+id.slice(8)),wid=t=>new Date(t).toISOString().slice(0,10);
+const dst=id=>{const m=+id.slice(5,7),d=+id.slice(8);return m>=5&&m<=9||m===4&&d>=25||m===10&&d<27?3:2};
+const opensAt=id=>wd(id)-2*DAY-dst(id)*36e5,closesAt=id=>wd(id)+(8-dst(id))*36e5;
+const inTime=id=>Date.now()>=opensAt(id)&&Date.now()<closesAt(id),isOpen=id=>inTime(id)||!!(PLAN[id]||{}).open;
+const dm=t=>{const d=new Date(t);return`${d.getUTCDate()} ${MON[d.getUTCMonth()]}`};
+const FIRST=wd('2026-12-26'),weeksOf=m=>{const L=[];for(let t=FIRST;t<Date.UTC(2028,0,1);t+=7*DAY){const d=new Date(t);if((d.getUTCFullYear()===2026?0:d.getUTCMonth())===m)L.push(wid(t))}return L};
+const nowWeek=()=>{const t=Date.now()+2*DAY+3*36e5,n=Math.max(0,Math.floor((t-FIRST)/(7*DAY)));return wid(Math.min(FIRST+n*7*DAY,wd('2027-12-25')))};
+let K=PH[0]&&PH[0][0],W=nowWeek(),M=W<'2027'?0:+W.slice(5,7)-1,STAFF={},PLAN={},HR={},FT='d',FX=null,MSG='',subs=[],selAt=0,late=false,lastOpen=null;
+const me=()=>String(parent.FB.USER.email()||'').toLowerCase(),stamp=()=>({by:me(),bn:ADM?'الأدمن':ME.n||me(),at:new Date().toISOString()});
+const staff=()=>Object.entries(STAFF).map(([id,p])=>({id,...p})).sort((a,b)=>(a.o||0)-(b.o||0)),active=()=>staff().filter(p=>!p.x);
+const nm=(id,r)=>esc((STAFF[id]||{}).n||r&&r.n||'موظف اتشال');
+const cell=(w,e,d)=>((PLAN[w]||{}).c||{})[e]?.[d]||'',on=(v,s)=>v==='men'[s]||v.length===2&&v!=='lv'&&v.includes('men'[s]);
+const TX={},say=(id,t,bad)=>{TX[id]=[t||'',bad];const n=$(id);if(n){n.textContent=t||'';n.style.color=bad?'#FF9A8C':'#7fe3ab'}};
+function sub(){subs.forEach(f=>f&&f());subs=[];STAFF={};PLAN={};HR={};const k=K,w=(c,f)=>subs.push(S.watchAll(c,j=>{if(k===K){f(JSON.parse(j));draw()}},c=>{if(k===K)$('ld').textContent=c==='permission-denied'?'الشاشة دي لسه محتاجة نشر قواعد الحماية، أو مش من صلاحياتك.':'مش قادر أحمّل: '+c}));
+  w(`salesStaff/${k}/p`,x=>STAFF=x);w(`salesPlan/${k}/w`,x=>PLAN=x);if(CAN)w(`salesHr/${k}/i`,x=>HR=x)}
+/* ---------- drawing ---------- */
+function planBox(){
+  const o=isOpen(W),ed=CAN&&(ADM||o),had=Object.keys((PLAN[W]||{}).c||{}).filter(e=>Object.values(PLAN[W].c[e]).some(Boolean));
+  const L=staff().filter(p=>!p.x||had.includes(p.id)),wl=weeksOf(M),x=PLAN[W]||{};
+  const st=inTime(W)?`<b style="color:#7fe3ab">مفتوح</b> لحد السبت ${dm(wd(W))} الساعة 8 الصبح`:x.open?`<b style="color:#7fe3ab">مفتوح استثناء من الأدمن</b>`:Date.now()<opensAt(W)?`<b style="color:#FFD56B">لسه ما اتفتحش</b>. هيتفتح من أول يوم الخميس ${dm(wd(W)-2*DAY)}`:`<b style="color:#FF9A8C">مقفول</b> من السبت ${dm(wd(W))} الساعة 8 الصبح`;
+  const head=`<div class="tt">بلان الأسبوع</div><div class="seg" role="group" aria-label="الأسبوع">${wl.map((w,i)=>`<button data-w="${w}" class="${w===W?'on':''}">الأسبوع ${i+1}<small>${dm(wd(w))} – ${dm(wd(w)+6*DAY)}</small></button>`).join('')}</div>
+   <p class="note" style="margin-bottom:10px">${st}${ADM&&!inTime(W)?` <button class="lk" data-open>${x.open?'اقفله على المدير':'افتحه للمدير'}</button>`:''}${ADM&&!o?' · أنت كأدمن تقدر تعدّل عادي.':''}</p>`;
+  if(!L.length)return head+`<p class="note">${CAN?'ابدأ بإضافة موظفين الفرع من آخر الصفحة، وبعدها الجدول هيظهر هنا.':'لسه مفيش بلان.'}</p>`;
+  const prev=wid(wd(W)-7*DAY),canCopy=ed&&!had.length&&Object.values((PLAN[prev]||{}).c||{}).some(r=>Object.values(r).some(Boolean));
+  return head+`<div class="scroll"><table class="pl"><thead><tr><th class="name">الموظف</th>${DOW.map((d,i)=>`<th>${d}<br><span class="mut">${dm(wd(W)+i*DAY)}</span></th>`).join('')}</tr></thead><tbody>${L.map(p=>`<tr><td class="name">${esc(p.n)}<br><span class="mut">${esc(p.j||'')}</span></td>${DOW.map((d,i)=>{const v=cell(W,p.id,i);return ed?`<td><select class="ps v-${v||'z'}" data-e="${esc(p.id)}" data-d="${i}" aria-label="${esc(p.n)} ${d}">${V.map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${b}</option>`).join('')}</select></td>`:`<td><span class="pv v-${v||'z'}">${VN[v]||'—'}</span></td>`}).join('')}</tr>`).join('')}</tbody><tfoot id="cov">${cov(L)}</tfoot></table></div>
+   <div class="ctl" style="margin:12px 0 0">${canCopy?'<button class="btn" data-copy>انسخ الأسبوع اللي فات</button>':''}<button class="btn" data-xp>تصدير الأسبوع Excel</button><span class="tn" ${said('pm')}</span></div>${x.bn?`<p class="note">آخر تعديل: ${esc(x.bn)}، ${new Date(x.at).toLocaleString('ar-EG-u-nu-latn',{day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})}</p>`:''}`;
+}
+const cov=L=>SH.map((n,s)=>`<tr><td class="name mut">${n}</td>${DOW.map((_,i)=>{const c=L.filter(p=>on(cell(W,p.id,i),s)).length;return`<td class="${c?'':'zero'}">${c||'فاضي'}</td>`}).join('')}</tr>`).join('');
+// a message stays on the screen when its box is drawn again
+const said=(id,d='')=>{const[x,b]=TX[id]||[];return x?`id="${id}" role="status" style="color:${b?'#FF9A8C':'#7fe3ab'}">${esc(x)}`:`id="${id}" role="status">${d}`};
+const inM=r=>r.date&&r.date.slice(0,7)==='2027-'+pad(M+1),items=t=>Object.entries(HR).map(([id,r])=>({id,...r})).filter(r=>r.t===t&&inM(r)).sort((a,b)=>b.date<a.date?-1:b.date>a.date?1:b.at<a.at?-1:1);
+const amt=r=>r.t==='o'?`${f0(r.v)} ساعة`:r.u==='g'?`${f0(r.v)} جنيه`:(AMT.find(a=>+a[0]===r.v)||[0,f0(r.v)+' يوم'])[1];
+const dl=d=>`${+d.slice(8)} ${MON[+d.slice(5,7)-1]}`,tot=L=>{const d=L.filter(r=>r.u!=='g').reduce((a,r)=>a+r.v,0),g=L.filter(r=>r.u==='g').reduce((a,r)=>a+r.v,0);return[d?f0(d)+' يوم':'',g?f0(g)+' جنيه':''].filter(Boolean).join(' + ')||'—'};
+function hrBox(){
+  const tb=(t,h,no)=>{const L=items(t);return`<div class="tt">${h}</div>${L.length?`<div class="scroll"><table><thead><tr><th>التاريخ</th><th class="name">الموظف</th><th>${t==='d'?'القيمة':'الساعات'}</th><th>السبب</th><th>سجّلها</th><th></th></tr></thead><tbody>${L.map(r=>`<tr><td>${dl(r.date)}</td><td class="name">${nm(r.e,r)}</td><td><b>${amt(r)}</b></td><td class="wr">${esc(r.why)}</td><td class="mut">${esc(r.bn||'')}</td><td>${ADM||r.by===me()?`<button class="lk" data-rm="${esc(r.id)}">شيل</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:`<p class="note">${no}</p>`}`};
+  const D=items('d'),O=items('o'),ids=[...new Set([...D,...O].map(r=>r.e))];
+  return`<div class="t wide">${tb('d',`خصومات ${MON[M]}`,'مفيش خصومات في الشهر ده.')}</div><div class="t wide">${tb('o',`الساعات الزيادة في ${MON[M]}`,'مفيش ساعات زيادة في الشهر ده.')}</div>`+
+   (ids.length?`<div class="t wide"><div class="tt">إجمالي ${MON[M]} لكل موظف</div><div class="scroll"><table><thead><tr><th class="name">الموظف</th><th>الخصومات</th><th>الساعات الزيادة</th></tr></thead><tbody>${ids.map(e=>{const a=D.filter(r=>r.e===e),b=O.filter(r=>r.e===e);return`<tr><td class="name">${nm(e,a[0]||b[0])}</td><td>${tot(a)}</td><td>${b.length?f0(b.reduce((x,r)=>x+r.v,0))+' ساعة':'—'}</td></tr>`}).join('')}</tbody></table></div><div class="ctl" style="margin:12px 0 0"><button class="btn" data-xh>تصدير الشهر Excel</button></div></div>`:'');
+}
+/* shortages the accountant typed for this pharmacy, each one ready to become a deduction */
+function shortBox(){
+  const days=MA.live.days[K]||{},L=Object.keys(days).filter(d=>inM({date:d})).sort().reverse().flatMap(d=>[0,1,2].filter(s=>days[d]['x'+s]<0).map(s=>({d,s,v:-days[d]['x'+s],r:days[d]['r'+s]||''})));
+  if(!L.length)return'';const done=Object.fromEntries(Object.values(HR).filter(r=>r.x).map(r=>[r.x,r]));
+  return`<div class="t wide"><div class="tt">عجز الكاشير في ${MON[M]}</div><p class="note" style="margin:0 0 8px">الأرقام دي المحاسب كتبها في شاشته. دوس "سجّل خصم" لو العجز هيتحمّله موظف.</p><div class="scroll"><table><thead><tr><th>التاريخ</th><th>الشيفت</th><th>العجز</th><th>السبب</th><th>كان في الشيفت</th><th></th></tr></thead><tbody>${L.map(x=>{const id=x.d+'|'+x.s,z=done[id];return`<tr><td>${dl(x.d)}</td><td>${SH[x.s]}</td><td><b style="color:#ff9c9c">${f0(x.v)}</b></td><td>${esc(x.r)||'<span class="mut">—</span>'}</td><td class="wr">${who(x.d,x.s).map(p=>esc(p.n)).join('، ')||'<span class="mut">—</span>'}</td><td>${z?`<span class="mut">اتخصم على ${nm(z.e,z)}: ${amt(z)}</span>`:`<button class="lk" data-sh="${id}">سجّل خصم</button>`}</td></tr>`}).join('')}</tbody></table></div></div>`;
+}
+const who=(date,s)=>{const t=Date.UTC(+date.slice(0,4),+date.slice(5,7)-1,+date.slice(8)),n=Math.floor((t-FIRST)/DAY),w=wid(FIRST+Math.floor(n/7)*7*DAY);return staff().filter(p=>on(cell(w,p.id,n%7),s))};
+function formBox(){
+  const t=FT,now=new Date(Date.now()+2*36e5).toISOString().slice(0,10),mm='2027-'+pad(M+1),date=FX?FX.d:now.slice(0,7)===mm?now:mm+'-01',P=FX?who(FX.d,FX.s):[];
+  return`<div class="tt">تسجيل جديد</div><div class="seg" role="group"><button data-ft="d" class="${t==='d'?'on':''}">خصم</button><button data-ft="o" class="${t==='o'?'on':''}">ساعات زيادة</button></div>
+  ${FX?`<p class="note">خصم على عجز ${f0(FX.v)} جنيه في شيفت ${SN[FX.s]} يوم ${dl(FX.d)}. <button class="lk" data-fx>إلغاء</button></p>`:''}
+  <div class="ctl" style="margin:12px 0 0"><label>الموظف<select id="fe"><option value="">اختار</option>${active().map(p=>`<option value="${esc(p.id)}"${P.length===1&&P[0].id===p.id?' selected':''}>${esc(p.n)}</option>`).join('')}</select></label>
+  <label>التاريخ<input type="date" id="fd" min="2027-01-01" max="2027-12-31" value="${date}"></label>
+  ${t==='d'?`<label>القيمة<select id="fv">${AMT.map(([v,n])=>`<option value="${v}"${(FX?'g':'0.25')===v?' selected':''}>${n}</option>`).join('')}</select></label><label id="fgw"${FX?'':' hidden'}>المبلغ بالجنيه<input id="fg" inputmode="decimal" style="width:120px" value="${FX?FX.v:''}"></label>`:`<label>عدد الساعات<input id="fh" inputmode="decimal" style="width:110px"></label>`}
+  <label style="flex:1 1 220px">السبب<input id="fw" list="why" maxlength="120" style="width:100%" value="${FX?`عجز كاشير، شيفت ${SN[FX.s]}`:''}"><datalist id="why">${WHY[t].map(x=>`<option value="${x}">`).join('')}</datalist></label>
+  <button class="btn" data-add>سجّل</button></div><p class="note" ${said('fm')}</p>`;
+}
+const staffBox=()=>`<div class="tt">موظفين الفرع</div>${active().length?`<div class="scroll"><table><tbody>${active().map(p=>`<tr><td class="name">${esc(p.n)}</td><td class="mut">${esc(p.j||'')}</td><td><button class="lk" data-sx="${esc(p.id)}">شيل من الفرع</button></td></tr>`).join('')}</tbody></table></div>`:''}
+  <div class="ctl" style="margin:12px 0 0"><label>اسم الموظف<input id="sn" maxlength="60"></label><label>الوظيفة<select id="sj">${JOB.map(j=>`<option>${j}</option>`).join('')}</select></label><button class="btn" data-sadd>أضف</button></div><p class="note" ${said('sm','اللي يتشال من الفرع مش بيظهر في البلان الجديد، وخصوماته وبلانه القديم بيفضلوا.')}</p>`;
+const busy=()=>root.activeElement?.matches?.('#plan select')||Date.now()-selAt<15000;
+function draw(){
+  $('ld').textContent='';if(busy())late=true;else{late=false;$('plan').innerHTML=planBox()}
+  if(CAN){const a=$('fe'),keep=a&&['fe','fd','fv','fg','fh','fw'].map(i=>[i,$(i)&&$(i).value]);if(!$('form').contains(root.activeElement)){$('form').innerHTML=formBox();if(keep&&!FX)keep.forEach(([i,v])=>{if($(i)&&v!=null&&(i!=='fd'||v.slice(5,7)===pad(M+1)))$(i).value=v});if($('fgw'))$('fgw').hidden=$('fv').value!=='g'}
+    $('hr').innerHTML=shortBox()+hrBox();if(!$('team').contains(root.activeElement)||root.activeElement.tagName==='BUTTON')$('team').innerHTML=staffBox()}
+  lastOpen=isOpen(W);
+}
+function frame(){$('ctl').innerHTML=`<label>الصيدلية<select id="k"${PH.length<2?' disabled':''}>${PH.map(([k,n])=>`<option value="${k}"${k===K?' selected':''}>${n}</option>`).join('')}</select></label><label>الشهر<select id="mo">${MON.map((n,i)=>`<option value="${i}"${i===M?' selected':''}>${n} 2027</option>`).join('')}</select></label>`;['form','team'].forEach(i=>$(i).hidden=!CAN);$('hr').hidden=!CAN}
+/* ---------- events ---------- */
+root.addEventListener('pointerdown',e=>{selAt=e.target.closest('#plan select')?Date.now():0});
+root.addEventListener('focusout',()=>setTimeout(()=>{if(late&&!busy())draw()},50));
+root.addEventListener('change',e=>{const el=e.target;selAt=0;
+  if(el.id==='k'){K=el.value;['pm','fm','sm'].forEach(i=>delete TX[i]);FX=null;sub();draw()}
+  else if(el.id==='mo'){delete TX.pm;M=+el.value;const L=weeksOf(M);if(!L.includes(W))W=L[0];FX=null;$('form').innerHTML='';draw()}
+  else if(el.id==='fv')$('fgw').hidden=el.value!=='g';
+  else if(el.dataset.e){const {e:p,d}=el.dataset,x=PLAN[W]=PLAN[W]||{},c=x.c=x.c||{};const was=cell(W,p,d);(c[p]=c[p]||{})[d]=el.value;el.className='ps v-'+(el.value||'z');$('cov').innerHTML=cov(staff().filter(q=>!q.x||c[q.id]));
+    const w=W;say('pm','جاري الحفظ…');S.merge(`salesPlan/${K}/w/${w}`,JSON.stringify({c:{[p]:{[d]:el.value}},...stamp()})).then(()=>say('pm','اتحفظ ✓'),z=>{const q=((PLAN[w]||{}).c||{})[p];if(q)q[d]=was;say('pm',err(z),1);draw()})}
+});
+root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='sn')root.querySelector('[data-sadd]').click()});
+const num=v=>{const s=String(v||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/٫/g,'.').replace(/[,٬\s]/g,'');return/^\d+(\.\d+)?$/.test(s)?+s:NaN};
+root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset,has=k=>k in D;
+  if(has('w')){W=D.w;delete TX.pm;draw()}
+  else if(has('open')){const v=!(PLAN[W]||{}).open;S.merge(`salesPlan/${K}/w/${W}`,JSON.stringify({open:v})).catch(c=>alertMsg(err(c)))}
+  else if(has('copy')){const c=Object.fromEntries(Object.entries(PLAN[wid(wd(W)-7*DAY)].c).filter(([id])=>STAFF[id]&&!STAFF[id].x));b.disabled=true;S.merge(`salesPlan/${K}/w/${W}`,JSON.stringify({c,...stamp()})).then(()=>say('pm','اتنسخ ✓ راجعه وعدّل اللي محتاج يتغير'),x=>{b.disabled=false;say('pm',err(x),1)})}
+  else if(has('ft')){delete TX.fm;FT=D.ft;FX=null;$('form').innerHTML=formBox()}
+  else if(has('fx')){FX=null;$('form').innerHTML=formBox()}
+  else if(has('sh')){const [d,s]=D.sh.split('|');delete TX.fm;FT='d';FX={d,s:+s,v:-MA.live.days[K][d]['x'+s]};$('form').innerHTML=formBox();$('form').scrollIntoView({block:'center'});$('fe').focus()}
+  else if(has('add')){const p=$('fe').value,date=$('fd').value,why=$('fw').value.trim(),bad=t=>say('fm',t,1);if(!p)return bad('اختار الموظف');if(!/^2027-/.test(date))return bad('التاريخ لازم يكون في 2027');
+    const g=FT==='d'&&$('fv').value==='g',v=FT==='o'?num($('fh').value):g?num($('fg').value):+$('fv').value;if(!(v>0))return bad(FT==='o'?'اكتب عدد الساعات':'اكتب المبلغ');if(FT==='o'&&v>24)return bad('عدد الساعات في اليوم مش ممكن يزيد عن 24');if(!why)return bad('اكتب السبب');
+    const r={t:FT,e:p,n:STAFF[p].n,date,v,why,...(FT==='d'?{u:g?'g':'d'}:{}),...(FX?{x:FX.d+'|'+FX.s}:{}),...stamp()},id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);b.disabled=true;
+    try{await S.set(`salesHr/${K}/i/${id}`,JSON.stringify(r));FX=null;M=+date.slice(5,7)-1;const L=weeksOf(M);if(!L.includes(W))W=L[0];frame();b.blur();$('form').innerHTML='';draw();say('fm',`اتسجل: ${r.n}، ${amt(r)}.`)}catch(c){b.disabled=false;bad(err(c))}}
+  else if(has('rm')||has('sx')){if(!D.sure){D.sure=1;b.textContent='متأكد؟ دوس تاني';return}
+    (has('rm')?S.del(`salesHr/${K}/i/${D.rm}`):S.merge(`salesStaff/${K}/p/${D.sx}`,JSON.stringify({x:true}))).catch(c=>alertMsg(err(c)))}
+  else if(has('sadd')){const n=$('sn').value.trim().replace(/\s+/g,' ');if(!n)return say('sm','اكتب اسم الموظف',1);const old=staff().find(p=>p.n===n);if(old&&!old.x)return say('sm','الاسم ده موجود في الفرع',1);
+    const id=old?old.id:Date.now().toString(36)+Math.random().toString(36).slice(2,5);b.disabled=true;
+    S.merge(`salesStaff/${K}/p/${id}`,JSON.stringify({n,j:$('sj').value,x:false,o:old?old.o||0:Date.now()})).then(()=>{delete TX.sm;$('team').innerHTML=staffBox();$('sn').focus()},c=>{b.disabled=false;say('sm',err(c),1)})}
+  else if(has('xp')||has('xh'))book(has('xp'));
+});
+const alertMsg=t=>{$('ld').textContent=t;$('ld').scrollIntoView({block:'center'})};
+function book(plan){const X=window.XLSX,wb=X.utils.book_new(),n=PH.find(p=>p[0]===K)[1],add=(a,s,w)=>{const ws=X.utils.aoa_to_sheet(a);ws['!cols']=w.map(wch=>({wch}));X.utils.book_append_sheet(wb,ws,s)};wb.Workbook={Views:[{RTL:true}]};
+  if(plan){const L=staff().filter(p=>!p.x||((PLAN[W]||{}).c||{})[p.id]);add([['الموظف','الوظيفة',...DOW.map((d,i)=>`${d} ${dm(wd(W)+i*DAY)}`)],...L.map(p=>[p.n,p.j||'',...DOW.map((_,i)=>cell(W,p.id,i)?VN[cell(W,p.id,i)]:'')]),...SH.map((s,j)=>[`عدد ${s}`,'',...DOW.map((_,i)=>L.filter(p=>on(cell(W,p.id,i),j)).length)])],'البلان',[24,14,...DOW.map(()=>18)]);X.writeFile(wb,`بلان ${n} ${dm(wd(W))}.xlsx`);return}
+  const A=items('d'),B=items('o'),N=r=>(STAFF[r.e]||{}).n||r.n,s=(L,f)=>L.filter(f).reduce((a,r)=>a+r.v,0),ids=[...new Set([...A,...B].map(r=>r.e))];
+  add([['الموظف','خصم بالأيام','خصم بالجنيه','ساعات زيادة'],...ids.map(e=>[N([...A,...B].find(r=>r.e===e)),s(A,r=>r.e===e&&r.u!=='g'),s(A,r=>r.e===e&&r.u==='g'),s(B,r=>r.e===e)])],'الإجمالي',[26,14,14,14]);
+  add([['التاريخ','الموظف','أيام','جنيه','السبب','سجّلها'],...A.map(r=>[r.date,N(r),r.u==='g'?'':r.v,r.u==='g'?r.v:'',r.why,r.bn])],'الخصومات',[12,26,8,10,40,18]);
+  add([['التاريخ','الموظف','الساعات','السبب','سجّلها'],...B.map(r=>[r.date,N(r),r.v,r.why,r.bn])],'الساعات الزيادة',[12,26,10,40,18]);X.writeFile(wb,`خصومات وساعات ${n} ${MON[M]} 2027.xlsx`)}
+setInterval(()=>{if(lastOpen!==null&&lastOpen!==isOpen(W)&&host.isConnected){selAt=0;root.activeElement?.blur?.();draw()}},20000);
+return{open(k){if(k&&k!==K&&PH.some(p=>p[0]===k)){K=k;FX=null;subs.forEach(f=>f&&f());subs=[]}frame();if(!subs.length)sub();draw()}};
+};
+</script>
 <script>
 /* 2027 target dashboard, mounted inside its own shadow root so its styles and ids stay separate from the sales screens */
 window.TargetApp=function(host,api,MA){
@@ -1298,7 +1437,7 @@ document.getElementById('fPeriod').onchange=e=>{F.period=e.target.value;render()
 document.querySelectorAll('#fChan button').forEach(b=>b.onclick=()=>{F.ch=b.dataset.v;document.querySelectorAll('#fChan button').forEach(x=>x.classList.toggle('on',x===b));render();});
 document.getElementById('reset').onclick=()=>{F.br.clear();F.year=lastDataYear();F.period='ytd';F.ch='all';document.querySelectorAll('#fChan button').forEach(x=>x.classList.toggle('on',x.dataset.v==='all'));buildFilters();render();};
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{F.tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b);});
-  ['ov','cmp','gr','sh','sal','inv','tgt','data'].forEach(t=>document.getElementById('sc-'+t).hidden=t!==F.tab);if(ENTRY[F.tab])document.getElementById('sc-tgt').hidden=false;render();});
+  ['ov','cmp','gr','sh','sal','inv','tgt','adm','data'].forEach(t=>document.getElementById('sc-'+t).hidden=t!==F.tab);if(ENTRY[F.tab])document.getElementById('sc-tgt').hidden=false;render();});
 
 function brLabel(brs){return ONLY?nice(BR[0]):brs.length===BR.length?'All branches':brs.length<=3?brs.map(nice).join(' + '):brs.length+' branches';}
 // branches that sell by delivery only (e.g. the call center) have nothing under "In-store"
@@ -1974,15 +2113,16 @@ document.getElementById('sFile').onchange=async e=>{const f=e.target.files[0],ms
     INV.sort((a,b)=>a.m<b.m?-1:a.m>b.m?1:BR.indexOf(a.b)-BR.indexOf(b.b));persist();renderStockEntry();msg.className='msg ok';msg.textContent=`Loaded stock for ${n} branch-month${n===1?'':'s'} from ${f.name}.`;}
   catch(err){msg.className='msg err';msg.textContent='Could not read '+f.name+': '+err.message;}e.target.value='';};
 /* ---------- render ---------- */
-function render(){hideTip();document.querySelector('.filters').hidden=!!ENTRY[F.tab];renderBanner();document.querySelector('.filters').classList.toggle('tg',F.tab==='tgt');document.querySelectorAll('.tgi').forEach(x=>x.classList.toggle('on',F.tab==='tgt'&&F.br.size===1&&F.br.has(x.dataset.tg)));
-  if(F.tab==='ov')renderOverview();else if(F.tab==='cmp')renderCompare();else if(F.tab==='gr')renderGrowth();else if(F.tab==='sh')renderShifts();else if(F.tab==='sal')renderSalaries();else if(F.tab==='inv')renderInventory();else if(F.tab==='tgt')renderTarget();else if(ENTRY[F.tab])renderSide();else renderData();}
-let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(F.tab!=='data'&&!ENTRY[F.tab])render();},150);});
+function render(){hideTip();document.querySelector('.filters').hidden=!!ENTRY[F.tab]||F.tab==='adm';renderBanner();document.querySelector('.filters').classList.toggle('tg',F.tab==='tgt');document.querySelectorAll('.tgi').forEach(x=>x.classList.toggle('on',F.tab==='tgt'&&F.br.size===1&&F.br.has(x.dataset.tg)));
+  if(F.tab==='ov')renderOverview();else if(F.tab==='cmp')renderCompare();else if(F.tab==='gr')renderGrowth();else if(F.tab==='sh')renderShifts();else if(F.tab==='sal')renderSalaries();else if(F.tab==='inv')renderInventory();else if(F.tab==='tgt')renderTarget();else if(ENTRY[F.tab])renderSide();else if(F.tab==='adm'){document.getElementById('hint').textContent='';ADMIN.open(F.br.size===1?TG[[...F.br][0]]:null);}else renderData();}
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(F.tab!=='data'&&F.tab!=='adm'&&!ENTRY[F.tab])render();},150);});
 BR.forEach((b,i)=>SAVED.set(b,histDoc(b,i)+payDoc(b)));
 // everyone gets only the tabs that match what the server lets them read
-const off=[].concat(ADM?[]:['acc'],ADM||ME.role==='ccm'?[]:['ccin'],PAY?[]:['sal'],BR.some(b=>SHIFT_BR.includes(b))?[]:['sh'],BR.every(b=>DELIVERY_ONLY.includes(b))?['inv']:[]);
+const off=[].concat(ADM?[]:['acc'],ADM||ME.role==='ccm'?[]:['ccin'],PAY?[]:['sal'],BR.some(b=>SHIFT_BR.includes(b))?[]:['sh'],BR.every(b=>DELIVERY_ONLY.includes(b))?['inv']:[],ADM||ME.role==='view'&&BR.some(b=>TG[b]&&TG[b]!=='cc')?[]:['adm']);
 off.forEach(t=>document.querySelector(`#tabs [data-t=${t}]`).hidden=true);
 if(!PAY)['kP','kR'].forEach(x=>document.getElementById(x).closest('.t').hidden=true);
 {const h=document.createElement('div');h.id='tgHost';document.getElementById('tgSlot').appendChild(h);TargetApp(h,TARGET,MA);}
+const ADMIN=off.includes('adm')?null:AdmApp(document.getElementById('sc-adm').appendChild(document.createElement('div')),MA);
 document.body.classList.remove('locked');buildFilters();
 // like purchasing: with more than one branch, ask which one before showing anything
 const AR={SABRY:'صبري',NOHA:'نهى حمدان',ZAYED:'زايد',NAZMY:'نظمي',MOKHLES:'مخلص',BASIOUNY:'البسيوني',CALLCENTER:'الكول سنتر'};
@@ -1992,7 +2132,7 @@ function ask(){const p=document.getElementById('pick'),l=document.getElementById
   l.onclick=e=>{const x=e.target.closest('button');if(!x)return;asked=true;p.hidden=true;F.br=x.dataset.b?new Set([x.dataset.b]):new Set();buildFilters();render();};const y=document.getElementById('pickBuy');y.hidden=!MA.S.both;y.onclick=()=>parent.FB.open('buy');p.hidden=false;l.firstChild.focus();}
 // the settings page shows only the data entry part of this frame
 window.setMode=m=>{const d=m==='data'&&ADM;document.body.classList.toggle('m-data',d);document.getElementById('pick').hidden=true;scrollTo(0,0);
-  if(d){F.tab='data';['ov','cmp','gr','sh','sal','inv','tgt','data'].forEach(t=>document.getElementById('sc-'+t).hidden=t!=='data');render();return;}
+  if(d){F.tab='data';['ov','cmp','gr','sh','sal','inv','tgt','adm','data'].forEach(t=>document.getElementById('sc-'+t).hidden=t!=='data');render();return;}
   if(F.tab==='data')document.querySelector('#tabs [data-t=ov]').click();else render();if(!asked)ask();};
 window.setMode(MA.S.mode);
 if(ME.role==='ccm')document.querySelector('#tabs [data-t=ccin]').click();

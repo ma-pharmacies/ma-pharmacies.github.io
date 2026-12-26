@@ -250,7 +250,8 @@ body.a-set:not(.x-setup) .pick,body.a-set:not(.x-setup) #status,body.a-sales #br
         <div class="perm" id="pS"><h3><label class="ck"><input type="checkbox" id="sOn"> المبيعات</label></h3><div class="in">
           <label class="f">بيدخل على إيه<select id="sRole"><option value="view">يشوف المبيعات والتارجت</option><option value="acc">المحاسب: يسجل البيع اليومي بس</option><option value="ccm">الكول سنتر: يشوف الكول سنتر ويسجل التوصيل</option></select></label>
           <div id="sBrW"><small>الفروع</small><div class="cks" id="sBr"></div></div>
-          <label class="ck" id="sPayW"><input type="checkbox" id="sPay"> يشوف مرتبات الفروع دي</label></div></div>
+          <label class="ck" id="sPayW"><input type="checkbox" id="sPay"> يشوف مرتبات الفروع دي</label>
+          <label class="ck" id="sMgrW"><input type="checkbox" id="sMgr"> مدير الفرع: يكتب بلان الأسبوع والخصومات والساعات الزيادة</label></div></div>
       </div>
       <div class="bar" style="margin-top:14px"><button class="btn" id="uSaveB">إضافة</button><button class="btn sec" id="uNo" hidden>إلغاء التعديل</button><span class="msg" id="uM" role="status"></span></div></div>
     <div class="card"><h2>المستخدمين</h2><div class="scroll"><table id="uTbl"></table></div><p style="margin:10px 0 0">لو حد نسي الباسورد: شيله وضيفه تاني باسم مستخدم مختلف وباسورد جديد.</p></div>
@@ -306,6 +307,7 @@ FB.S={me:null,on:null,
   del:p=>code(fs.doc(p).delete()),
   cell:(p,day,s,v)=>code(fs.doc(p).set({d:{[day]:{[s]:v==null?firebase.firestore.FieldValue.delete():v}}},{merge:true})),
   watch:(c,n,e)=>fs.collection(c).onSnapshot(q=>n(JSON.stringify(Object.fromEntries(q.docs.map(d=>[d.id,d.data().d||{}])))),x=>e(x.code||String(x))),
+  watchAll:(c,n,e)=>fs.collection(c).onSnapshot(q=>n(JSON.stringify(Object.fromEntries(q.docs.map(d=>[d.id,d.data()])))),x=>e(x.code||String(x))),
   // the admin sets the password: the account is made on a second connection, so the admin stays signed in
   mkUser:async(login,pw)=>{const em=toEmail(login),a2=firebase.initializeApp(CFG,'mk'+Date.now());let st='new';
     try{await a2.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);await a2.auth().createUserWithEmailAndPassword(em,pw);await a2.auth().signOut();}
@@ -319,7 +321,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=20';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=21';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
@@ -354,7 +356,7 @@ auth.onAuthStateChanged(async u=>{if(!u){if(readyUid){location.reload();return;}
   try{const a=await fs.doc('access/'+em).get();ACC=a.exists?a.data():null;}catch(e){ACC=null;}
   ROLE=em===SUPER?'admin':ACC?(ACC.role==='admin'?'admin':'buyer'):null;
   let SA=null;try{const a=await fs.doc('salesAccess/'+em).get();SA=a.exists?a.data():null;}catch(e){}// before the sales rules are published this read is refused, and nothing changes for purchasing
-  FB.S.me=ROLE==='admin'?JSON.stringify({role:'admin'}):SA?JSON.stringify({role:SA.role,all:!!SA.all,br:SA.br||[],pay:!!SA.pay,n:SA.name||''}):null;
+  FB.S.me=ROLE==='admin'?JSON.stringify({role:'admin'}):SA?JSON.stringify({role:SA.role,all:!!SA.all,br:SA.br||[],pay:!!SA.pay,adm:!!SA.adm,n:SA.name||''}):null;
   if(!ROLE&&!SA){lg.hidden=false;msg('المستخدم ده مش متضاف في البرنامج. كلّم الأدمن.');await auth.signOut();return;}
   lg.hidden=true;
   const who=document.getElementById('who');if(who){who.hidden=false;who.querySelector('span').textContent=(ACC?.name||SA?.name||ACC?.login||em)+(ROLE==='admin'?' · أدمن':'');}
@@ -1024,12 +1026,12 @@ const cks=(el,L,pre)=>{el.innerHTML=`<label class="ck"><input type="checkbox" va
 const pick=el=>{const v=[...el.querySelectorAll('input:checked')].filter(i=>!i.closest('label').hidden).map(i=>i.value);return v.includes('*')?null:v;};// null = every branch
 const setPick=(el,L)=>el.querySelectorAll('input').forEach(i=>i.checked=L?L.includes(i.value):i.value==='*');
 function permUI(){const a=$('uAdm').checked;$('uPerm').hidden=a;[['bOn','pB'],['sOn','pS']].forEach(([c,b])=>{$(b).classList.toggle('off',!$(c).checked);$(b).querySelector('.in').hidden=!$(c).checked;});
-  const ro=$('sRole').value;$('sBrW').hidden=ro==='ccm';$('sPayW').hidden=ro==='acc';// closings are typed for the five pharmacies only
+  const ro=$('sRole').value;$('sBrW').hidden=ro==='ccm';$('sPayW').hidden=ro==='acc';$('sMgrW').hidden=ro!=='view';// closings are typed for the five pharmacies only
   $('sBr').querySelectorAll('[value=cc],[value=basiouny]').forEach(i=>i.closest('label').hidden=ro==='acc');}
 ['uAdm','bOn','sOn','sRole'].forEach(id=>$(id).onchange=permUI);
 function editUser(u){UE=u;const a=u&&u.a,s=u&&u.s;$('uT').textContent=u?'تعديل صلاحيات '+(u.name||u.login):'إضافة مستخدم';$('uName').value=u?u.name:'';$('uLog').value=u?u.login:'';$('uLog').disabled=!!u;$('uPw').value='';$('uPwL').hidden=!!u;
   $('uAdm').checked=!!(a&&a.role==='admin');$('bOn').checked=!!(a&&a.role!=='admin');$('sOn').checked=!!s;$('bDept').value=a&&a.dept||'med';$('bDel').checked=!!(a&&a.del);setPick($('bBr'),a&&a.br||null);
-  $('sRole').value=s?s.role:'view';setPick($('sBr'),s&&!s.all?s.br:null);$('sPay').checked=!!(s&&s.pay);$('uSaveB').textContent=u?'حفظ الصلاحيات':'إضافة';$('uNo').hidden=!u;permUI();}
+  $('sRole').value=s?s.role:'view';setPick($('sBr'),s&&!s.all?s.br:null);$('sPay').checked=!!(s&&s.pay);$('sMgr').checked=!!(s&&s.adm);$('uSaveB').textContent=u?'حفظ الصلاحيات':'إضافة';$('uNo').hidden=!u;permUI();}
 async function renderUsers(force){if(!FULL)return;if(!UL||force){
     try{const [A,Z]=(await Promise.all([FB.S.list('access'),FB.S.list('salesAccess')])).map(x=>JSON.parse(x));const m=new Map();A.forEach(a=>m.set(a.id,{id:a.id,name:a.name||'',login:a.login||a.id,a}));Z.forEach(z=>{const u=m.get(z.id)||{id:z.id,name:z.name||'',login:z.login||z.id};u.s=z;m.set(z.id,u);});UL=[...m.values()].sort((x,y)=>x.name.localeCompare(y.name,'ar'));}
     catch(c){$('uTbl').innerHTML=`<tr><td class="empty">مش قادر أقرا المستخدمين (${esc(c)})</td></tr>`;return;}
@@ -1037,7 +1039,7 @@ async function renderUsers(force){if(!FULL)return;if(!UL||force){
   if(UBR!==BR.length){UBR=BR.length;cks($('bBr'),BR.map(b=>[b.id,b.name]),'b');cks($('sBr'),SB,'s');editUser(UE);}// the store list can arrive after the users
   const names=(L,all)=>L?L.map(k=>(all.find(x=>x[0]===k)||[k,k])[1]).join('، ')||'مفيش':'كل الفروع',pb=BR.map(b=>[b.id,b.name]);
   const buy=a=>!a?'—':a.role==='admin'?'كل حاجة':`${a.dept==='all'?'أدوية ومستحضرات':DEPT[a.dept]||''} · ${names(a.br,pb)}`;
-  const sel=u=>u.a&&u.a.role==='admin'?'كل حاجة':!u.s?'—':u.s.role==='ccm'?`الكول سنتر${u.s.pay?' + المرتبات':''}`:`${u.s.role==='acc'?'المحاسب':'يشوف'} · ${names(u.s.all?null:u.s.br,SB)}${u.s.pay?' + المرتبات':''}`;
+  const sel=u=>u.a&&u.a.role==='admin'?'كل حاجة':!u.s?'—':u.s.role==='ccm'?`الكول سنتر${u.s.pay?' + المرتبات':''}`:`${u.s.role==='acc'?'المحاسب':u.s.adm?'مدير الفرع':'يشوف'} · ${names(u.s.all?null:u.s.br,SB)}${u.s.pay?' + المرتبات':''}`;
   $('uTbl').innerHTML='<thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>المشتريات</th><th>المبيعات</th><th></th></tr></thead><tbody>'+`<tr><td>الأدمن الرئيسي</td><td>${esc(FB.SUPER)}</td><td>كل حاجة</td><td>كل حاجة</td><td></td></tr>`+
     UL.filter(u=>u.id!==FB.SUPER).map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.login)}</td><td>${esc(buy(u.a))}</td><td>${esc(sel(u))}</td><td style="white-space:nowrap"><button class="btn sec" data-ed="${esc(u.id)}">تعديل</button> <button class="btn sec" data-rm="${esc(u.id)}">شيل</button></td></tr>`).join('')+'</tbody>';}
 $('uTbl').onclick=async e=>{const ed=e.target.closest('[data-ed]'),rm=e.target.closest('[data-rm]'),m=$('uM');
@@ -1052,7 +1054,7 @@ $('uSaveB').onclick=async()=>{const m=$('uM'),bad=t=>{m.className='msg err';m.te
   const bb=pick($('bBr')),sb=pick($('sBr')),role=$('sRole').value;if(b&&bb&&!bb.length)return bad('اختار فروع المشتريات');if(s&&role!=='ccm'&&sb&&!sb.length)return bad('اختار فروع المبيعات');
   const old=UE&&UE.a||{},olds=UE&&UE.s||{},A=adm||b?{name,login:old.login||login,role:adm?'admin':'buyer',dept:adm?'all':$('bDept').value,added:old.added||today()}:null;
   if(b){if(bb)A.br=bb;if($('bDel').checked)A.del=true;}
-  const Z=s?{name,login:olds.login||login,role,all:role!=='ccm'&&!sb,br:role==='ccm'?['cc']:sb||[],pay:role!=='acc'&&$('sPay').checked,added:olds.added||today()}:null;
+  const Z=s?{name,login:olds.login||login,role,all:role!=='ccm'&&!sb,br:role==='ccm'?['cc']:sb||[],pay:role!=='acc'&&$('sPay').checked,...(role==='view'&&$('sMgr').checked?{adm:true}:{}),added:olds.added||today()}:null;
   $('uSaveB').disabled=true;m.className='msg';m.textContent='جاري الحفظ…';
   try{const st=UE?'':await FB.S.mkUser(login,pw);await FB.S.batch(JSON.stringify([['access/'+id,A],['salesAccess/'+id,Z]]));const ed=!!UE;await renderUsers(true);m.className='msg ok';
     m.textContent=ed?`اتحفظت صلاحيات ${name}. هتظهر عنده لما يفتح البرنامج تاني.`:st==='old'?`اتضاف ${name}، بس اسم المستخدم ده ليه باسورد قديم، فهيدخل بالقديم.`:`اتضاف ${name}. ابعتله اللينك واسم المستخدم والباسورد.`;}
