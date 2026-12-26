@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>مشتريات صيدليات محمد وعبدالرحمن</title>
+<title>صيدليات محمد وعبدالرحمن</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a working order sheet for pharmacy purchasing — calm, exact, fast to scan
@@ -70,14 +70,25 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--green);outline-offset:2px}
 @media(max-width:600px){table{font-size:13px}.kpi b{font-size:21px}.brand h1{font-size:18px}}
+/* two sections under one login */
+#app{position:sticky;top:0;z-index:21;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;height:56px;padding:0 max(4vw,14px)}
+#app .sw{display:flex;gap:4px;background:rgba(255,255,255,.14);border-radius:12px;padding:4px}
+#app .sw button{border:0;background:none;color:#fff;height:40px;padding:0 20px;border-radius:9px;font-weight:700;font-size:16px;cursor:pointer;white-space:nowrap}
+#app .sw button.on{background:#fff;color:var(--navy)}
+#app .one{font-weight:700;font-size:16px}#who{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#who a{color:#fff;font-weight:600}
+#sales{position:fixed;inset:56px 0 0;z-index:20;background:#EEF3F7}#sales iframe{width:100%;height:100%;border:0;display:block}
+body.s-on{overflow:hidden}body.s-only>.top,body.s-only>main{display:none}
+@media(max-width:600px){#app .sw button{padding:0 12px;font-size:14.5px}#who{font-size:12.5px}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 </head>
 <body>
+<div id="app"><nav class="sw" id="sw" aria-label="القسم" hidden><button data-a="buy">المشتريات</button><button data-a="sales">المبيعات</button></nav><span class="one" id="swOne"></span><span id="who" hidden><span></span> · <a href="#" id="lgOut">خروج</a></span></div>
+<div id="sales" hidden></div>
 <header class="top">
   <div class="row">
     <div class="brand"><img src="data:image/webp;base64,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" alt=""><h1>مشتريات الصيدليات<small id="sub">صيدليات محمد وعبدالرحمن</small></h1></div>
-    <div class="pick"><select id="brSel" aria-label="الفرع"></select><button id="brAdd" title="إضافة فرع">+ فرع</button><span id="who" hidden style="font-size:13px;color:var(--mut)"><span></span> · <a href="#" id="lgOut" style="color:var(--navy)">خروج</a></span></div>
+    <div class="pick"><select id="brSel" aria-label="الفرع"></select><button id="brAdd" title="إضافة فرع">+ فرع</button></div>
   </div>
   <nav class="tabs" id="tabs">
     <button data-t="order" class="on">الطلب اليومي</button>
@@ -266,13 +277,33 @@ const DL={save:async({filename,data})=>{const a=document.createElement('a');a.hr
 let ready,readyRes,readyUid=null;ready=new Promise(r=>readyRes=r);
 window.claude={use:async n=>{await ready;return n==='db'?DB:n==='user'?USER:n==='downloads'?DL:null;}};
 window.FB={auth,fs,DB,USER,SUPER,CFG,toEmail};
+// ---- sales section: runs in its own frame (sales.html) and reaches Firestore only through these, as JSON text ----
+const code=p=>p.catch(e=>{throw e&&e.code||String(e);});
+FB.S={me:null,on:null,
+  load:ps=>code(Promise.all(JSON.parse(ps).map(p=>fs.doc(p).get().then(d=>d.exists?d.data():null))).then(L=>JSON.stringify(L))),
+  list:c=>code(fs.collection(c).get().then(q=>JSON.stringify(q.docs.map(d=>({...d.data(),id:d.id}))))),
+  set:(p,j)=>code(fs.doc(p).set(JSON.parse(j))),
+  merge:(p,j)=>code(fs.doc(p).set(JSON.parse(j),{merge:true})),
+  batch:j=>{const b=fs.batch();JSON.parse(j).forEach(([p,d])=>b.set(fs.doc(p),d));return code(b.commit());},
+  del:p=>code(fs.doc(p).delete()),
+  cell:(p,day,s,v)=>code(fs.doc(p).set({d:{[day]:{[s]:v==null?firebase.firestore.FieldValue.delete():v}}},{merge:true})),
+  watch:(c,n,e)=>fs.collection(c).onSnapshot(q=>n(JSON.stringify(Object.fromEntries(q.docs.map(d=>[d.id,d.data().d||{}])))),x=>e(x.code||String(x))),
+  // the admin sets the password: the account is made on a second connection, so the admin stays signed in
+  addUser:async(name,login,pw,role,k)=>{const em=toEmail(login),a2=firebase.initializeApp(CFG,'mk'+Date.now());let st='new';
+    try{await a2.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);await a2.auth().createUserWithEmailAndPassword(em,pw);await a2.auth().signOut();}
+    catch(e){if(e.code!=='auth/email-already-in-use')throw AR[e.code]||e.code||String(e);st='old';}finally{a2.delete().catch(()=>{});}
+    await code(fs.doc('salesAccess/'+em).set({name,login,role,k:k||'',added:new Date().toISOString().slice(0,10)}));return st;}};
+function openApp(a){const s=document.getElementById('sales'),on=a==='sales';if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html';f.title='المبيعات والتارجت';s.appendChild(f);}
+  s.hidden=!on;document.body.classList.toggle('s-on',on);document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
+  try{localStorage.setItem('ma-app',a);}catch(e){}}
+document.addEventListener('click',e=>{const b=e.target.closest('#sw [data-a]');if(b)openApp(b.dataset.a);});
 // ---- login screen ----
 const css=`#lg{position:fixed;inset:0;background:#fff;z-index:50;display:grid;place-items:center;font-family:inherit}#lg .bx{width:min(380px,92vw);border:1px solid #DCEAEA;border-radius:16px;padding:22px}
 #lg h2{margin:0 0 4px;color:#0B7A80;font-size:20px}#lg p{margin:0 0 14px;color:#5B7072;font-size:13.5px}#lg input{width:100%;height:42px;border:1px solid #DCEAEA;border-radius:10px;padding:0 12px;margin-bottom:10px;font:inherit;background:#F1F8F8}
 #lg button{width:100%;height:42px;border:0;border-radius:10px;background:#0B7A80;color:#fff;font:inherit;font-weight:600;cursor:pointer}#lg .ln{background:none;color:#0B7A80;height:auto;margin-top:12px;font-weight:500;font-size:13.5px}#lg .m{min-height:20px;font-size:13.5px;color:#C2412D;margin-bottom:8px}`;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 const lg=document.createElement('div');lg.id='lg';lg.hidden=true;
-lg.innerHTML=`<div class="bx"><h2>مشتريات صيدليات محمد وعبدالرحمن</h2><p id="lgP">ادخل باسم المستخدم والباسورد</p><input id="lgE" type="email" placeholder="اسم المستخدم أو الإيميل" autocomplete="username"><input id="lgW" type="password" placeholder="الباسورد" autocomplete="current-password" dir="ltr"><div class="m" id="lgM"></div><button id="lgGo">دخول</button><button class="ln" id="lgNew">أول مرة؟ اعمل باسورد</button><button class="ln" id="lgFor">نسيت الباسورد</button></div>`;
+lg.innerHTML=`<div class="bx"><h2>صيدليات محمد وعبدالرحمن</h2><p id="lgP">ادخل باسم المستخدم والباسورد</p><input id="lgE" type="email" placeholder="اسم المستخدم أو الإيميل" autocomplete="username"><input id="lgW" type="password" placeholder="الباسورد" autocomplete="current-password" dir="ltr"><div class="m" id="lgM"></div><button id="lgGo">دخول</button><button class="ln" id="lgNew">أول مرة؟ اعمل باسورد</button><button class="ln" id="lgFor">نسيت الباسورد</button></div>`;
 document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(lg));
 let mode='in';
 const msg=t=>{document.getElementById('lgM').textContent=t||'';};
@@ -289,11 +320,17 @@ auth.onAuthStateChanged(async u=>{if(!u){if(readyUid){location.reload();return;}
   ME=u;const em=(u.email||'').toLowerCase();
   try{const a=await fs.doc('access/'+em).get();ACC=a.exists?a.data():null;}catch(e){ACC=null;}
   ROLE=em===SUPER?'admin':ACC?(ACC.role==='admin'?'admin':'buyer'):null;
-  if(!ROLE){lg.hidden=false;msg('المستخدم ده مش متضاف في البرنامج. كلّم الأدمن.');await auth.signOut();return;}
+  let SA=null;try{const a=await fs.doc('salesAccess/'+em).get();SA=a.exists?a.data():null;}catch(e){}// before the sales rules are published this read is refused, and nothing changes for purchasing
+  FB.S.me=ROLE==='admin'?JSON.stringify({role:'admin'}):SA?JSON.stringify({role:SA.role,k:SA.k||'',n:SA.name||''}):null;
+  if(!ROLE&&!SA){lg.hidden=false;msg('المستخدم ده مش متضاف في البرنامج. كلّم الأدمن.');await auth.signOut();return;}
   lg.hidden=true;
-  const who=document.getElementById('who');if(who){who.hidden=false;who.querySelector('span').textContent=(ACC?.name||ACC?.login||em)+(ROLE==='admin'?' · أدمن':'');}
+  const who=document.getElementById('who');if(who){who.hidden=false;who.querySelector('span').textContent=(ACC?.name||SA?.name||ACC?.login||em)+(ROLE==='admin'?' · أدمن':'');}
+  const both=!!(ROLE&&FB.S.me);document.getElementById('sw').hidden=!both;document.getElementById('swOne').textContent=both?'':ROLE?'المشتريات':'المبيعات';
+  if(!ROLE)document.body.classList.add('s-only');
   if(ROLE==='buyer'&&ACC?.dept&&ACC.dept!=='all'){try{localStorage.setItem('ord-dept',ACC.dept);}catch(e){}}
-  readyUid=u.uid;readyRes();});
+  let last='';try{last=localStorage.getItem('ma-app')||'';}catch(e){}
+  openApp(!FB.S.me?'buy':!ROLE||location.hash==='#sales'||last==='sales'?'sales':'buy');
+  readyUid=u.uid;if(ROLE)readyRes();});// someone with sales only never starts the purchasing screens
 })();
 
 </script>
