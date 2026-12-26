@@ -552,7 +552,11 @@ const Store={
   setDay(k,date,s,v){this.edit('days',k,date,s,v)},
   setCc(date,k,s,v){this.edit('cc',k,date,s,v)},
   flush(){clearTimeout(this.tm);const L=[...this.dirty];this.dirty.clear();
-    L.forEach(([id,v])=>{const [kind,k,date,s]=id.split('|');this.track(MA.S.cell(`${kind==='days'?'salesDays':'salesCc'}/${k}/m/${date.slice(0,7)}`,date.slice(8),s,v))})},
+    const G=new Map();
+    L.forEach(([id,v])=>{const [kind,k,date,s]=id.split('|'),path=`${kind==='days'?'salesDays':'salesCc'}/${k}/m/${date.slice(0,7)}`,dd=date.slice(8);
+      if(v===null){this.track(MA.S.cell(path,dd,s,v));return}
+      const o=G.get(path)||{};(o[dd]=o[dd]||{})[s]=v;G.set(path,o)});
+    G.forEach((d,path)=>this.track(MA.S.merge(path,JSON.stringify({d}))))},
   track(p){this.busy++;this.show();return p.then(()=>{this.busy--;this.show()},c=>{this.busy--;this.err=c==='permission-denied'?'مش مسموح لك تكتب هنا':'محصلش حفظ: '+c;this.show()})},
   /* a month arrived from the server: take it as it is, then put back what is still being typed here */
   remote(kind,k,months){const t={};Object.entries(months).forEach(([ym,d])=>Object.entries(d).forEach(([dd,e])=>{if(Object.keys(e).length)t[ym+'-'+dd]={...e}}));this.db[kind][k]=t;
@@ -687,7 +691,67 @@ function accScreen(){
   const P=period(),k=accK(),p=D.find(x=>x.k===k);
   return `<section class="screen"><div class="crumb">شاشة المحاسب</div><div class="sub">اختار الصيدلية واكتب تقفيل كل شيفت. الرقم بيظهر على طول في صفحة الصيدلية عند المدير.</div>
   <div class="ctl"><label for="acc-p">الصيدلية<select id="acc-p">${ENT.map(b=>`<option value="${b.k}"${b.k===k?' selected':''}>${esc(b.n)}</option>`).join('')}</select></label></div>
+  <div class="t" style="margin-bottom:12px"><div class="tt">Excel</div><div class="ctl" style="margin-bottom:0">
+    <button class="btn" type="button" data-xl="one">تصدير ${esc(p.n)}</button>${ENT.length>1?'<button class="btn" type="button" data-xl="all">تصدير كل الصيدليات</button>':''}
+    <label class="btn" for="xlf" style="display:inline-flex;align-items:center;cursor:pointer;color:#fff">استيراد شيت</label><input type="file" id="xlf" accept=".xlsx,.xls,.csv" hidden>
+    <span class="tn" id="xlm" aria-live="polite">${XM||`التصدير بيطلّع شهر ${MON[Store.ui().em??P.m]}. املا نفس الشيت وارفعه تاني.`}</span></div>${IMP?impBox():''}</div>
   <div class="t">${entry(p,P,true)}</div></section>`;
+}
+/* ---------- Excel for the daily closings: the exported sheet is also the sheet to fill in and import ---------- */
+let IMP=null,XM='',UNDO=null;
+function impBox(){
+  const I=IMP,by={};I.items.forEach(x=>{const o=by[x.k]||(by[x.k]={n:0,c:0,s:0,t:0,d:new Set()});o.d.add(x.date);o.t+=x.v;x.old==null?o.n++:x.old===x.v?o.s++:o.c++});
+  const nm=k=>esc(D.find(p=>p.k===k).n),dl=d=>`${+d.slice(8)} ${MON[+d.slice(5,7)-1]}`,ch=I.items.filter(x=>x.old!=null&&x.old!==x.v),todo=I.items.filter(x=>x.old!==x.v).length;
+  const rows=Object.entries(by).map(([k,o])=>{const L=[...o.d].sort();return `<tr><td class="name">${nm(k)}</td><td>${dl(L[0])}${L.length>1?' – '+dl(L[L.length-1]):''} <span class="mut">(${L.length} يوم)</span></td><td class="n">${f0(o.t)}</td><td class="n">${o.n}</td><td class="n">${o.c}</td><td class="n">${o.s}</td></tr>`}).join('');
+  return `<div style="margin-top:14px;border-top:1px solid rgba(255,255,255,.18);padding-top:12px"><div class="tt">مراجعة قبل الحفظ: ${esc(I.file)}</div>
+  ${rows?`<div class="scroll"><table><thead><tr><th class="name">الصيدلية</th><th>الأيام</th><th class="n">مجموع البيع</th><th class="n">أرقام جديدة</th><th class="n">هتتغير</th><th class="n">زي ما هي</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}
+  ${ch.length?`<p class="note"><b>الأرقام اللي هتتغير:</b> ${ch.slice(0,12).map(x=>`${nm(x.k)} ${dl(x.date)} ${SNAME[x.s]}: من ${f0(x.old)} لـ <b>${f0(x.v)}</b>`).join(' · ')}${ch.length>12?` · و${ch.length-12} كمان`:''}</p>`:''}
+  ${I.warn.length?`<p class="note"><b>خد بالك:</b> ${I.warn.slice(0,8).map(esc).join(' · ')}${I.warn.length>8?` · و${I.warn.length-8} كمان`:''}</p>`:''}
+  <div class="ctl" style="margin:10px 0 0">${todo?`<button class="btn" type="button" data-xl="save">احفظ ${todo} رقم</button>`:'<span class="tn">مفيش أرقام جديدة تتحفظ.</span>'}<button class="btn l" type="button" data-xl="no" style="height:44px;color:#fff">إلغاء</button></div></div>`;
+}
+function xlExport(ks){
+  const X=XLSXlib,em=Store.ui().em??period().m,wb=X.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
+  ks.forEach(k=>{const p=D.find(x=>x.k===k),n=DAYS[em],ws={},N='#,##0',put=(c,r,o)=>{ws[X.utils.encode_cell({c,r})]=o};
+    ['التاريخ','اليوم','تارجت اليوم',...SNAME.map(x=>x+' (إجمالي)'),'إجمالي اليوم','كول سنتر','ريون','من التارجت'].forEach((t,c)=>put(c,0,{t:'s',v:t}));
+    let A=0,C=0,T=0;const S3=[0,0,0];
+    for(let d=1;d<=n;d++){const date=iso(em,d),e=Store.day(k,date)||{},cc=Store.cc(date,k)||{},R=d+1,t=p.dt[idx(date)],c=[0,1,2].reduce((a,s)=>a+(cc['s'+s]||0),0),a=[0,1,2].reduce((x,s)=>x+(e['s'+s]||0),0);A+=a;C+=c;T+=t;
+      put(0,d,{t:'n',v:Math.round(Date.UTC(2027,em,d)/864e5)+25569,z:'dd/mm/yyyy'});put(1,d,{t:'s',v:DOW[new Date(2027,em,d).getDay()]});put(2,d,{t:'n',v:t,z:N});
+      [0,1,2].forEach(s=>{if(e['s'+s]!=null){put(3+s,d,{t:'n',v:e['s'+s],z:N});S3[s]+=e['s'+s]}});
+      put(6,d,{t:'n',v:a,f:`SUM(D${R}:F${R})`,z:N});put(7,d,{t:'n',v:c,z:N});put(8,d,{t:'n',v:Math.max(0,a-c),f:`MAX(0,G${R}-H${R})`,z:N});put(9,d,{t:'n',v:t?a/t:0,f:`IF(C${R}=0,0,G${R}/C${R})`,z:'0.0%'})}
+    const r=n+1,q=c=>`SUM(${c}2:${c}${n+1})`;put(0,r,{t:'s',v:'الإجمالي'});[['C',2,T],['D',3,S3[0]],['E',4,S3[1]],['F',5,S3[2]],['G',6,A],['H',7,C],['I',8,Math.max(0,A-C)]].forEach(([c,i,v])=>put(i,r,{t:'n',v,f:q(c),z:N}));put(9,r,{t:'n',v:T?A/T:0,f:`IF(C${r+1}=0,0,G${r+1}/C${r+1})`,z:'0.0%'});
+    ws['!ref']=`A1:J${r+1}`;ws['!cols']=[12,10,12,16,16,16,14,12,12,11].map(wch=>({wch}));X.utils.book_append_sheet(wb,ws,p.n)});
+  X.writeFile(wb,`تقفيل ${ks.length>1?'كل الصيدليات':D.find(x=>x.k===ks[0]).n} ${MON[em]} 2027.xlsx`);
+}
+/* a cell as a sales figure: null = empty, NaN = not a figure (never guessed) */
+function xlNum(v){if(v==null)return null;if(typeof v==='number')return v>=0?Math.round(v*100)/100:NaN;
+  const s=String(v).trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/٫/g,'.').replace(/[,٬\s]|ج\.?م|جنيه|egp/gi,'');if(s===''||s==='-'||s==='—')return null;return /^\d+(\.\d+)?$/.test(s)?+s:NaN}
+/* returns [year, month 0-11, day] or null; written dates are read day first */
+function xlDate(v,em){if(v==null||v==='')return null;
+  if(typeof v==='number'){if(v>=1&&v<=31&&v%1===0)return v<=DAYS[em]?[2027,em,v]:null;if(v>30000&&v<80000){const d=new Date(Math.floor(v-25569)*864e5);return[d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()]}return null}
+  const s=String(v).trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));let m,y,a,b;
+  if(m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?!\d)/)){y=+m[1];a=+m[3];b=+m[2]}
+  else if(m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})(?!\d)/)){a=+m[1];b=+m[2];y=+m[3];if(y<100)y+=2000;if(b>12&&a<=12)[a,b]=[b,a]}
+  else if(m=s.match(/^(\d{1,2})(?:\s|$)/)){const i=MON.findIndex(x=>s.includes(x));a=+m[1];b=(i>=0?i:em)+1;y=2027}else return null;
+  return b>=1&&b<=12&&a>=1&&a<=new Date(y,b,0).getDate()?[y,b-1,a]:null}
+function xlRead(wb,file){
+  const X=XLSXlib,em=Store.ui().em??period().m,warn=[],M=new Map(),bad=new Set();let year=0,noBr=0,head=0;
+  const who=t=>{const u=UNIT_NAMES.find(([k,re])=>k!=='cc'&&(re.test(t)||new RegExp(k,'i').test(t)));return u?u[0]:null};
+  const RX=[/(شيفت|شفت|shift)\s*1|[أا]ول|صباح|morning/i,/(شيفت|شفت|shift)\s*2|تاني|ثاني|مسا|evening/i,/(شيفت|شفت|shift)\s*3|تالت|ثالث|سهر|ليل|night/i];
+  wb.SheetNames.forEach(sn=>{const rows=X.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
+    for(let h=0;h<Math.min(rows.length,15);h++){const H=(rows[h]||[]).map(x=>String(x??'').trim()),cs=RX.map(re=>H.findIndex(x=>re.test(x)));if(cs.every(c=>c<0))continue;
+      let cD=H.findIndex(x=>/تاريخ|date/i.test(x));if(cD<0)cD=H.findIndex(x=>/^(ال)?يوم$|^day$/i.test(x));const cB=H.findIndex(x=>/صيدلي|فرع|branch|pharmacy/i.test(x));if(cD<0)continue;head++;
+      const sk=who(sn)||(wb.SheetNames.length===1?who(file)||accK():null);
+      rows.slice(h+1).forEach((R,i)=>{const at=`${sn} صف ${h+i+2}`,vs=cs.map(c=>c<0?null:xlNum(R[c]));if(vs.every(v=>v===null))return;
+        if(/جمالي|مجموع|total/i.test(R.map(x=>typeof x==='string'?x:'').join(' ')))return;
+        const dt=xlDate(R[cD],em);if(!dt){warn.push(`${at}: التاريخ مش واضح، اتساب`);return}if(dt[0]!==2027){year++;return}
+        const k=cB>=0&&R[cB]!=null&&R[cB]!==''?who(String(R[cB])):sk;if(!k||!ENT.some(b=>b.k===k)){noBr++;return}
+        const date=iso(dt[1],dt[2]);vs.forEach((v,s)=>{if(v===null)return;const id=k+'|'+date+'|'+s;if(Number.isNaN(v)){warn.push(`${at}: ${SNAME[s]} مش رقم صحيح، اتساب`);return}
+          if(M.has(id)&&M.get(id)!==v){bad.add(id);return}M.set(id,v)})});
+      break}});
+  bad.forEach(id=>{const [k,date,s]=id.split('|');M.delete(id);warn.push(`${D.find(p=>p.k===k).n} ${date} ${SNAME[s]}: مكتوب مرتين برقمين مختلفين، اتساب`)});
+  if(year)warn.unshift(`${year} صف تاريخهم مش في 2027، اتسابوا`);if(noBr)warn.unshift(`${noBr} صف لصيدلية مش معروفة أو مش من صلاحياتك، اتسابوا`);
+  const items=[...M].map(([id,v])=>{const [k,date,s]=id.split('|'),e=Store.day(k,date)||{},c=(Store.cc(date,k)||{})['s'+s]||0;if(v<c)warn.push(`${D.find(p=>p.k===k).n} ${date} ${SNAME[s]}: الإجمالي أقل من توصيل الكول سنتر`);return{k,date,s:+s,v,old:e['s'+s]??null}});
+  return{file,items,warn,head};
 }
 function ccScreen(){
   const P=period();
@@ -928,6 +992,21 @@ view.addEventListener('change',e=>{
 view.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b){Store.setUi({mode:b.dataset.mode});render();return}const c=e.target.closest('[data-ccday]');if(c){const u=Store.ui();Store.setUi({cm:u.cm??period().m,cd:+c.dataset.ccday});render()}});
 view.addEventListener('focusout',e=>{if(e.target.matches('input[data-date],input[data-sm]')){clearTimeout(tm);setTimeout(()=>{if(!view.contains(root.activeElement)||!root.activeElement.matches('input'))render()},0)}});
 root.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();const k=a.getAttribute('href').slice(1);if(D.some(p=>p.k===k)||k==='all'){if(api.onPick)api.onPick(k);else{HASH=k;render()}}else{HASH=k;render()}});
+view.addEventListener('click',e=>{const b=e.target.closest('[data-xl]');if(!b)return;const a=b.dataset.xl;
+  if(a==='no'){IMP=null;XM='';render()}
+  else if(a==='save'&&IMP){// compare again: someone may have typed while this was on screen
+    UNDO=[];IMP.items.forEach(x=>{const now=(Store.day(x.k,x.date)||{})['s'+x.s]??null;if(now===x.v)return;UNDO.push({...x,old:now});Store.setDay(x.k,x.date,'s'+x.s,x.v)});Store.flush();
+    const l=IMP.items.map(x=>x.date).sort()[0];Store.setUi({em:+l.slice(5,7)-1,...(IMP.items.some(x=>x.k===accK())?{}:{ap:IMP.items[0].k})});XM=`اتسجل ${UNDO.length} رقم. <button class="btn l" type="button" data-xl="undo" style="height:34px;color:#fff">تراجع</button>`;IMP=null;render()}
+  else if(a==='undo'&&UNDO){let n=0;UNDO.forEach(x=>{if(((Store.day(x.k,x.date)||{})['s'+x.s]??null)===x.v){Store.setDay(x.k,x.date,'s'+x.s,x.old);n++}});Store.flush();UNDO=null;XM=`رجع ${n} رقم زي ما كان قبل الاستيراد.`;render()}
+  else if(a==='one'||a==='all')loadXlsx().then(()=>xlExport(a==='one'?[accK()]:ENT.map(b=>b.k))).catch(()=>{const m=$id('xlm');if(m)m.textContent='محصلش تصدير. جرّب تاني.'});
+});
+view.addEventListener('change',e=>{if(e.target.id!=='xlf')return;const f=e.target.files?.[0];if(!f)return;$id('xlm').textContent='جاري القراءة…';UNDO=null;
+  loadXlsx().then(X=>f.arrayBuffer().then(b=>{
+    // a csv is plain text: decode it as utf-8 so Arabic headings survive, and keep dates as written (day first)
+    const r=xlRead(/\.csv$/i.test(f.name)?X.read(new TextDecoder().decode(b),{type:'string',raw:true}):X.read(b,{type:'array'}),f.name);
+    if(!r.head){IMP=null;XM='ملقتش أعمدة التاريخ والشيفتات (شيفت 1، شيفت 2، شيفت 3) في الشيت. صدّر الشيت من هنا واملاه.'}
+    else if(!r.items.length&&!r.warn.length){IMP=null;XM='الشيت مفيهوش أي أرقام في خانات الشيفتات.'}else{IMP=r;XM=''}
+    render()})).catch(x=>{console.warn(x);IMP=null;XM='معرفتش أقرا الملف. احفظه xlsx وارفعه تاني.';render()})});
 /* salaries come from an Excel sheet the owner uploads, never typed day by day */
 let XLSXlib=null;
 const loadXlsx=()=>(XLSXlib=XLSXlib||window.XLSX||null)?Promise.resolve(XLSXlib):new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>{XLSXlib=window.XLSX;ok(XLSXlib)};s.onerror=no;document.head.appendChild(s)});
