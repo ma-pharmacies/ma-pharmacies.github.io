@@ -576,7 +576,7 @@ const BR=[['sabry','صبري'],['noha','نهى حمدان'],['zayed','زايد']
 const MSTART=DAYS.map((_,m)=>sum(DAYS.slice(0,m)));
 const idx=date=>MSTART[+date.slice(5,7)-1]+(+date.slice(8,10))-1;
 const dateOf=i=>{let m=0;while(m<11&&i>=MSTART[m+1])m++;return iso(m,i-MSTART[m]+1)};
-const shareOf=(p,i)=>KIND[i]==='r'?SHR[p.k]:p.sh2&&i>=MSTART[6]?p.sh2:SHN[p.k];// sh2 = the second half of the year, when it differs
+const shareOf=(p,i)=>KIND[i]==='r'?SHR[p.k]:p.sh2&&i>=MSTART[6]&&i<(MSTART[p.sh2e??12]??365)?p.sh2:SHN[p.k];// sh2 = shares from July up to (not including) month index sh2e
 const tgt=(p,i)=>({t:p.dt[i],d:p.dd[i],i:p.dt[i]-p.dd[i],s:shareOf(p,i).map((x,s)=>x*p.dt[i]+(p.mv&&KIND[i]!=='r'?p.mv[s]:0))});// mv = fixed pounds a day moved between shifts, outside Ramadan
 /* one day for one unit: per-shift totals, call center part and in-store part */
 function dayData(p,date){
