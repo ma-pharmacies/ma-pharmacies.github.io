@@ -78,12 +78,17 @@ label.f input,label.f select{height:40px;border:1px solid var(--line);border-rad
 #app .one{font-weight:700;font-size:16px}#who{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#who a{color:#fff;font-weight:600}
 #sales{position:fixed;inset:56px 0 0;z-index:20;background:#EEF3F7}#sales iframe{width:100%;height:100%;border:0;display:block}
 body.s-on{overflow:hidden}body.s-only>.top,body.s-only>main{display:none}
+#setNav{display:none}body.a-set #setNav{display:flex}body.a-set #tabs,body.a-set #money,body.a-set #notes,body.a-set #remind{display:none}
+body.a-set:not(.x-setup) .pick,body.a-set:not(.x-setup) #status,body.a-sales #brPick,body.a-set:not(.x-setup) #brPick{display:none!important}
+.perm{border:1px solid var(--line);border-radius:14px;padding:14px}.perm.off{background:var(--soft)}.perm h3{margin:0;font-size:16px}.perm .in{display:grid;gap:12px;margin-top:12px}
+.ck{display:inline-flex;gap:8px;align-items:center;font-size:14.5px;cursor:pointer;min-height:32px}.ck input{width:19px;height:19px;accent-color:var(--navy)}.cks{display:flex;flex-wrap:wrap;gap:4px 18px}.cks small,.perm small{color:var(--mut)}
+#uTbl .btn{height:34px;padding:0 12px}#uTbl td{white-space:normal}
 @media(max-width:600px){#app .sw button{padding:0 12px;font-size:14.5px}#who{font-size:12.5px}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 </head>
 <body>
-<div id="app"><nav class="sw" id="sw" aria-label="القسم" hidden><button data-a="buy">المشتريات</button><button data-a="sales">المبيعات</button></nav><span class="one" id="swOne"></span><span id="who" hidden><span></span> · <a href="#" id="lgOut">خروج</a></span></div>
+<div id="app"><nav class="sw" id="sw" aria-label="القسم" hidden><button data-a="buy">المشتريات</button><button data-a="sales">المبيعات</button><button data-a="set">الإعدادات</button></nav><span class="one" id="swOne"></span><span id="who" hidden><span></span> · <a href="#" id="lgOut">خروج</a></span></div>
 <div id="sales" hidden></div>
 <header class="top">
   <div class="row">
@@ -101,8 +106,8 @@ body.s-on{overflow:hidden}body.s-only>.top,body.s-only>main{display:none}
     <button data-t="up">رفع الشيت اليومي</button>
     <button data-t="log">سجل الطلبات</button>
     <button data-t="next">مراجعة الشهر</button>
-    <button data-t="setup">الإعداد والقواعد</button>
   </nav>
+  <nav class="tabs" id="setNav" aria-label="الإعدادات"><button data-s="users">المستخدمين والصلاحيات</button><button data-s="setup">إعدادات المشتريات</button><button data-s="data">بيانات المبيعات</button></nav>
   <div id="money" class="money" hidden></div>
   <details id="notes" class="notes" hidden><summary id="notesH"></summary><ul id="notesL"></ul></details>
 </header>
@@ -230,12 +235,25 @@ body.s-on{overflow:hidden}body.s-only>.top,body.s-only>main{display:none}
       <div class="prog" id="sProg" hidden><i></i></div>
       <div class="note">الخدمات (cash pound، خدمة التوصيل، service، الغيار والجروح) مش بتتحسب. ملف التجهيز فيه 3 شيتات: الأصناف اللي تتطلب (المصفّر الأول)، والراكد، والزيادة اللي تتشال.</div>
     </div>
-    <div class="card" id="usrCard"><h2>المستخدمين</h2><p>ضيف اسم مستخدم للموظف (زي: اسلام) أو إيميله، وبعدين هو يفتح اللينك ويدوس "أول مرة؟ اعمل باسورد" ويكتب اسم المستخدم ويختار الباسورد بتاعه. اللي مش متضاف هنا مش هيقدر يدخل.</p>
-      <div class="grid2"><label class="f">الاسم<input id="uaName"></label><label class="f">اسم المستخدم أو الإيميل<input id="uaEmail"></label>
-        <label class="f">الصلاحية<select id="uaRole"><option value="buyer">مشتريات (الطلب اليومي ورفع الشيت بس)</option><option value="admin">أدمن (كل حاجة)</option></select></label>
-        <label class="f">القسم<select id="uaDept"><option value="med">أدوية</option><option value="cos">مستحضرات</option><option value="all">الاتنين</option></select></label></div>
-      <div class="bar" style="margin-top:10px"><button class="btn" id="uaAdd">إضافة</button><span class="msg" id="uaMsg"></span></div>
-      <div class="scroll" style="margin-top:10px"><table id="uaTbl"></table></div></div>
+  </section>
+
+  <section data-v="users" hidden>
+    <div class="card"><h2 id="uT">إضافة مستخدم</h2><p>حدد لكل واحد بيدخل فين وبيشوف أنهي فروع، وابعتله اللينك واسم المستخدم والباسورد.</p>
+      <div class="grid2"><label class="f">الاسم<input id="uName" autocomplete="off"></label><label class="f">اسم المستخدم<input id="uLog" autocomplete="off"></label><label class="f" id="uPwL">الباسورد (6 حروف أو أكتر)<input id="uPw" autocomplete="off" dir="ltr"></label></div>
+      <p style="margin:12px 0 6px"><label class="ck" style="color:var(--ink)"><input type="checkbox" id="uAdm"> <b>أدمن</b> <small>يشوف ويعدّل كل حاجة: المشتريات والمبيعات والمرتبات والإعدادات</small></label></p>
+      <div class="grid2" id="uPerm">
+        <div class="perm" id="pB"><h3><label class="ck"><input type="checkbox" id="bOn"> المشتريات</label></h3><div class="in">
+          <small>الطلب اليومي ورفع الشيت والتحويلات</small>
+          <label class="f">القسم<select id="bDept"><option value="med">أدوية</option><option value="cos">مستحضرات</option><option value="all">الاتنين</option></select></label>
+          <div><small>الفروع اللي بيعمل لها طلبية</small><div class="cks" id="bBr"></div></div>
+          <label class="ck"><input type="checkbox" id="bDel"> يمسح الشيتات اللي رفعها</label></div></div>
+        <div class="perm" id="pS"><h3><label class="ck"><input type="checkbox" id="sOn"> المبيعات</label></h3><div class="in">
+          <label class="f">بيدخل على إيه<select id="sRole"><option value="view">يشوف المبيعات والتارجت</option><option value="acc">المحاسب: يسجل البيع اليومي بس</option><option value="ccm">الكول سنتر: يشوف الكول سنتر ويسجل التوصيل</option></select></label>
+          <div id="sBrW"><small>الفروع</small><div class="cks" id="sBr"></div></div>
+          <label class="ck" id="sPayW"><input type="checkbox" id="sPay"> يشوف مرتبات الفروع دي</label></div></div>
+      </div>
+      <div class="bar" style="margin-top:14px"><button class="btn" id="uSaveB">إضافة</button><button class="btn sec" id="uNo" hidden>إلغاء التعديل</button><span class="msg" id="uM" role="status"></span></div></div>
+    <div class="card"><h2>المستخدمين</h2><div class="scroll"><table id="uTbl"></table></div><p style="margin:10px 0 0">لو حد نسي الباسورد: شيله وضيفه تاني باسم مستخدم مختلف وباسورد جديد.</p></div>
   </section>
 </main>
 
@@ -284,18 +302,28 @@ FB.S={me:null,on:null,
   list:c=>code(fs.collection(c).get().then(q=>JSON.stringify(q.docs.map(d=>({...d.data(),id:d.id}))))),
   set:(p,j)=>code(fs.doc(p).set(JSON.parse(j))),
   merge:(p,j)=>code(fs.doc(p).set(JSON.parse(j),{merge:true})),
-  batch:j=>{const b=fs.batch();JSON.parse(j).forEach(([p,d])=>b.set(fs.doc(p),d));return code(b.commit());},
+  mode:'sales',batch:(j,mg)=>{const b=fs.batch();JSON.parse(j).forEach(([p,d])=>d?(mg?b.set(fs.doc(p),d,{merge:true}):b.set(fs.doc(p),d)):b.delete(fs.doc(p)));return code(b.commit());},
   del:p=>code(fs.doc(p).delete()),
   cell:(p,day,s,v)=>code(fs.doc(p).set({d:{[day]:{[s]:v==null?firebase.firestore.FieldValue.delete():v}}},{merge:true})),
   watch:(c,n,e)=>fs.collection(c).onSnapshot(q=>n(JSON.stringify(Object.fromEntries(q.docs.map(d=>[d.id,d.data().d||{}])))),x=>e(x.code||String(x))),
   // the admin sets the password: the account is made on a second connection, so the admin stays signed in
-  addUser:async(name,login,pw,role,k)=>{const em=toEmail(login),a2=firebase.initializeApp(CFG,'mk'+Date.now());let st='new';
+  mkUser:async(login,pw)=>{const em=toEmail(login),a2=firebase.initializeApp(CFG,'mk'+Date.now());let st='new';
     try{await a2.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);await a2.auth().createUserWithEmailAndPassword(em,pw);await a2.auth().signOut();}
     catch(e){if(e.code!=='auth/email-already-in-use')throw AR[e.code]||e.code||String(e);st='old';}finally{a2.delete().catch(()=>{});}
-    await code(fs.doc('salesAccess/'+em).set({name,login,role,k:k||'',added:new Date().toISOString().slice(0,10)}));return st;}};
-function openApp(a){const s=document.getElementById('sales'),on=a==='sales';if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html';f.title='المبيعات والتارجت';s.appendChild(f);}
-  s.hidden=!on;document.body.classList.toggle('s-on',on);document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
+    return st;}};
+let SUB='users';
+function openApp(a,sub){const s=document.getElementById('sales'),c=document.body.classList;if(a==='set')SUB=sub||SUB;
+  ['a-buy','a-sales','a-set','x-users','x-setup','x-data'].forEach(x=>c.remove(x));c.add('a-'+a);if(a==='set')c.add('x-'+SUB);
+  const on=a==='sales'||a==='set'&&SUB==='data';FB.S.mode=a==='set'?'data':'sales';
+  document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
+  document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
+  document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=12';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
+  s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   try{localStorage.setItem('ma-app',a);}catch(e){}}
+FB.open=openApp;
+document.addEventListener('click',e=>{const b=e.target.closest('#setNav [data-s]');if(b)openApp('set',b.dataset.s);});
 document.addEventListener('click',e=>{const b=e.target.closest('#sw [data-a]');if(b)openApp(b.dataset.a);});
 // ---- login screen ----
 const css=`#lg{position:fixed;inset:0;background:#fff;z-index:50;display:grid;place-items:center;font-family:inherit}#lg .bx{width:min(380px,92vw);border:1px solid #DCEAEA;border-radius:16px;padding:22px}
@@ -321,11 +349,11 @@ auth.onAuthStateChanged(async u=>{if(!u){if(readyUid){location.reload();return;}
   try{const a=await fs.doc('access/'+em).get();ACC=a.exists?a.data():null;}catch(e){ACC=null;}
   ROLE=em===SUPER?'admin':ACC?(ACC.role==='admin'?'admin':'buyer'):null;
   let SA=null;try{const a=await fs.doc('salesAccess/'+em).get();SA=a.exists?a.data():null;}catch(e){}// before the sales rules are published this read is refused, and nothing changes for purchasing
-  FB.S.me=ROLE==='admin'?JSON.stringify({role:'admin'}):SA?JSON.stringify({role:SA.role,k:SA.k||'',n:SA.name||''}):null;
+  FB.S.me=ROLE==='admin'?JSON.stringify({role:'admin'}):SA?JSON.stringify({role:SA.role,all:!!SA.all,br:SA.br||[],pay:!!SA.pay,n:SA.name||''}):null;
   if(!ROLE&&!SA){lg.hidden=false;msg('المستخدم ده مش متضاف في البرنامج. كلّم الأدمن.');await auth.signOut();return;}
   lg.hidden=true;
   const who=document.getElementById('who');if(who){who.hidden=false;who.querySelector('span').textContent=(ACC?.name||SA?.name||ACC?.login||em)+(ROLE==='admin'?' · أدمن':'');}
-  const both=!!(ROLE&&FB.S.me);document.getElementById('sw').hidden=!both;document.getElementById('swOne').textContent=both?'':ROLE?'المشتريات':'المبيعات';
+  const both=!!(ROLE&&FB.S.me);document.querySelector('#sw [data-a=set]').hidden=ROLE!=='admin';document.getElementById('sw').hidden=!both;document.getElementById('swOne').textContent=both?'':ROLE?'المشتريات':'المبيعات';
   if(!ROLE)document.body.classList.add('s-only');
   if(ROLE==='buyer'&&ACC?.dept&&ACC.dept!=='all'){try{localStorage.setItem('ord-dept',ACC.dept);}catch(e){}}
   let last='';try{last=localStorage.getItem('ma-app')||'';}catch(e){}
@@ -657,7 +685,7 @@ async function delSheet(id){const m=$('uListMsg');m.className='msg';m.textConten
     let b0={size:0,docs:[]};try{b0=await withTimeout(brRef(B.id).collection('bal0').get());}catch(e){}let note='';
     if(b0.size){const nb=new Map();b0.docs.forEach(d=>(d.data().rows||[]).forEach(r=>nb.set(r[0],r[1])));rest.forEach(d=>d.bal&&d.bal.forEach((v,c)=>nb.set(c,v)));
       await writeChunks(brRef(B.id).collection('bal'),[...nb.entries()],{asof:rest.length?rest[rest.length-1].date:(B.refAt||B.setupAt)});}
-    else note=' الرصيد مرجعش لوحده: ارفع ملفات المخزون تاني من «الإعداد والقواعد» علشان يتظبط.';
+    else note=' الرصيد مرجعش لوحده: ارفع ملفات المخزون تاني من «الإعدادات» ← «إعدادات المشتريات» علشان يتظبط.';
     await brRef(B.id).update({lastDay:rest.length?rest[rest.length-1].date:null});
     await loadBranch(B.id);S.tab='up';showTab();$('uListMsg').className='msg ok';$('uListMsg').textContent='اتمسح.'+note;}
   catch(e){m.className='msg err';m.textContent=e.message||e.code;}}
@@ -678,7 +706,7 @@ function renderRules(){S.rdept=S.rdept||'med';const base=rules(),cosOwn=!!B?.rul
 function remind(){const el=$('remind');const ref=B?(B.refAt||B.setupAt):null;
   if(!FULL||!B||!ref||today().slice(0,7)<=ref.slice(0,7)){el.hidden=true;return;}
   el.hidden=false;el.innerHTML=`📦 بدأ شهر جديد: ارفع مخزون ${esc(B.name)} أول الشهر عشان الرقم المرجعي يتحدّث (آخر تحديث ${esc(ref)}). <button class="btn" id="remGo" style="margin-inline-start:8px">روح للإعداد</button>`;
-  $('remGo').onclick=()=>{S.tab='setup';showTab();};}
+  $('remGo').onclick=()=>{FB.open('set','setup');};}
 // two figures always on top for the admin: stock at the public price, and orders made this month at the public price
 let MON={key:'',days:{},busy:false};
 const pPrice=c=>{const it=ITEMS.get(c)||ITEMS.get(+c)||ITEMS.get(String(c));return it?(it.price||0):0;};
@@ -715,7 +743,7 @@ function renderMoney(){const el=$('money');if(!FULL||!B||!ITEMS.size){el.hidden=
   const cc=n=>`<small style="font-weight:400;color:var(--mut)"> · تكلفة ${nf0.format(n)}</small>`;
   el.innerHTML=`<span>المخزون بسعر الجمهور<b>${nf0.format(st)}</b>${cc(sc)}</span><span>طلبيات ${mn} بسعر الجمهور<b>${MON.busy?'…':nf0.format(mo)}</b>${MON.busy?'':cc(moc)}</span>${B.lastDay?`<span>منها آخر شيت<b>${nf0.format(td)}</b>${cc(tdc)}</span>`:''}`;}
 function render(){if(B){const ms=(B.lastDay||today()).slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);}compute();remind();renderMoney();saveTrend();
-  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='tr'){deptBar('trDept');renderTr();}else if(S.tab==='ana'){deptBar('aDept');renderAna();}else if(S.tab==='exp'){deptBar('xDept');renderExp();}else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();renderUsers();}else if(S.tab==='up')renderUpList();
+  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='tr'){deptBar('trDept');renderTr();}else if(S.tab==='ana'){deptBar('aDept');renderAna();}else if(S.tab==='exp'){deptBar('xDept');renderExp();}else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();}else if(S.tab==='users')renderUsers();else if(S.tab==='up')renderUpList();
   $('sub').textContent=B?`${B.name} · ${ITEMS.size?nf0.format(ITEMS.size)+' صنف':'لسه متعملش إعداد'}`:'صيدليات محمد وعبدالرحمن';}
 
 /* ---------- reading Pharma Pro sheets ---------- */
@@ -751,7 +779,7 @@ function expRows(){if(!B||!B.exp)return[];const asof=B.expAt||B.refAt||'';const 
       const can=days<=0?0:Math.max(0,per*days-ahead),risk=days<=0?q:Math.max(0,q-can);ahead+=q;
       if(risk>1e-9)out.push({r,ym,days,q,can:Math.min(q,can),risk,cost:risk*(r.it.cost||0),price:risk*(r.it.price||0)});});});
   return out.sort((a,b)=>a.ym.localeCompare(b.ym)||b.cost-a.cost);}
-function renderExp(){if(!B)return;if(!B.exp){$('xK').innerHTML='';$('xWin').innerHTML='';$('xTbl').innerHTML='<tr><td class="empty">مفيش تواريخ صلاحية متسجلة. من «الإعداد والقواعد» اختار ملفين مخزون أول الشهر واضغط «حفظ تواريخ الصلاحية بس».</td></tr>';return;}
+function renderExp(){if(!B)return;if(!B.exp){$('xK').innerHTML='';$('xWin').innerHTML='';$('xTbl').innerHTML='<tr><td class="empty">مفيش تواريخ صلاحية متسجلة. من «الإعدادات» ← «إعدادات المشتريات» اختار ملفين مخزون أول الشهر واضغط «حفظ تواريخ الصلاحية بس».</td></tr>';return;}
   const A=expRows().filter(x=>inDept(x.r));const W=EXPW;
   const sum=f=>{const L=A.filter(f);return{n:new Set(L.map(x=>x.r.it.code)).size,c:L.reduce((s,x)=>s+x.cost,0),p:L.reduce((s,x)=>s+x.price,0)};};
   const k=[['exp','منتهي','var(--red)'],['m3','خلال 3 شهور','var(--red)'],['m6','من 3 لـ 6 شهور','var(--amber)'],['m12','من 6 لـ 12 شهر','inherit']].map(([id,l,c])=>{const v=sum(W[id]);return`<div class="kpi"><b style="color:${c}">${nf0.format(v.c)}</b><span>${l} · ${nf0.format(v.n)} صنف · جمهور ${nf0.format(v.p)}</span></div>`;});
@@ -904,7 +932,7 @@ $('sRun').onclick=async()=>{if(!B)return;const btn=$('sRun'),msg=$('sMsg'),pg=$(
     msg.className='msg ok';msg.textContent=`اتحفظ: ${nf0.format(items.length)} صنف (راننج ${c.run||0} · عادي ${c.reg||0} · نادر ${c.rare||0} · حسب الطلب ${c.req||0} · راكد ${c.dead||0}). الرقم المرجعي اتثبّت لحد رفع المخزون الجاي.`;
     try{await saveExp($('sAsof').value);}catch(e){}
     for(const k in SET)SET[k]=null;['fMed','fCos','fSup','fDMed','fDCos'].forEach(id=>{$(id).value='';$(id+'M').textContent='';});
-    await loadBranch(B.id);S.tab='setup';showTab();$('sMsg').className='msg ok';$('sMsg').textContent=msg.textContent;}
+    await loadBranch(B.id);FB.open('set','setup');$('sMsg').className='msg ok';$('sMsg').textContent=msg.textContent;}
   catch(e){msg.className='msg err';msg.textContent='حصل خطأ: '+(e.message||e.code);}
   btn.disabled=false;setTimeout(()=>pg.hidden=true,800);};
 $('sSaveRules').onclick=async()=>{if(!B)return;const R0={};Object.keys(DEF).forEach(k=>{const v=+$('r_'+k).value;R0[k]=isFinite(v)&&v>=0?v:DEF[k];});
@@ -983,16 +1011,50 @@ $('fxAdd').onclick=()=>{const v=$('fxQ').value.trim(),n=+$('fxN').value;const m=
 $('gXls').onclick=()=>saveXlsx(`سجل_الطلبات_${B?.name||''}.xlsx`,[['اليوم','الكود','الصنف','النوع','الكمية','طلبه']].concat((LOG||[]).map(x=>{const r=ROWS.find(r=>String(r.it.code)===String(x.code));return[x.date,x.code,ITEMS.get(x.code)?.name||ITEMS.get(+x.code)?.name||'',r&&CLS[r.c]?CLS[r.c][0]:'',x.q,x.n];})));
 $('vXls').onclick=()=>saveXlsx(`زيادة_${B?.name||''}.xlsx`,[['الكود','الصنف','القسم','الرصيد','يفضل','يتشال','القيمة']].concat(ROWS.filter(r=>r.extra>0&&inDept(r)).map(r=>[r.it.code,r.it.name,DEPT[r.it.dept],r.bal,r.keep,r.extra,+(r.extra*r.it.cost).toFixed(2)])));
 
-/* ---------- users (Firebase) ---------- */
-let UL=null;
-async function renderUsers(force){if(!FULL)return;if(UL&&!force){drawUsers();return;}try{const q=await db.collection('access').get();UL=q.docs.map(d=>({email:d.id,...d.data()}));}catch(e){UL=[];}drawUsers();}
-function drawUsers(){const R={admin:'أدمن',buyer:'مشتريات'};$('uaTbl').innerHTML='<thead><tr><th>الاسم</th><th>اسم الدخول</th><th>الصلاحية</th><th>القسم</th><th>يمسح الشيتات اللي رفعها</th><th></th></tr></thead><tbody>'+
-  [{email:FB.SUPER,name:'الأدمن الرئيسي',role:'admin',dept:'all',fixed:1}].concat(UL||[]).map(u=>`<tr><td>${esc(u.name||'')}</td><td>${esc(u.login||u.email)}</td><td>${R[u.role]||''}</td><td>${u.dept==='all'?'الاتنين':DEPT[u.dept]||''}</td><td>${u.role==='admin'||u.fixed?'✓':`<input type="checkbox" data-candel="${esc(u.email)}" ${u.del?'checked':''}>`}</td><td>${u.fixed?'':`<button class="btn sec" data-del="${esc(u.email)}" style="height:32px">شيل</button>`}</td></tr>`).join('')+'</tbody>';
-  $('uaTbl').querySelectorAll('[data-candel]').forEach(c=>c.onchange=async()=>{try{await db.doc('access/'+c.dataset.candel).update({del:c.checked});const x=(UL||[]).find(u=>u.email===c.dataset.candel);if(x)x.del=c.checked;$('uaMsg').className='msg ok';$('uaMsg').textContent='اتحفظ.';}catch(e){$('uaMsg').className='msg err';$('uaMsg').textContent=e.message;}});
-  $('uaTbl').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{try{await db.doc('access/'+b.dataset.del).delete();await renderUsers(true);}catch(e){$('uaMsg').className='msg err';$('uaMsg').textContent=e.message;}});}
-$('uaAdd').onclick=async()=>{const raw=$('uaEmail').value.trim(),em=FB.toEmail(raw),m=$('uaMsg');if(!raw||(raw.includes('@')&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))){m.className='msg err';m.textContent='اكتب اسم مستخدم أو إيميل صحيح';return;}
-  try{await db.doc('access/'+em).set({name:$('uaName').value.trim(),login:raw,role:$('uaRole').value,dept:$('uaDept').value,added:today()});m.className='msg ok';m.textContent='اتضاف. ابعتله اللينك واسم المستخدم، وهو يعمل الباسورد بتاعه.';$('uaEmail').value='';$('uaName').value='';await renderUsers(true);}
-  catch(e){m.className='msg err';m.textContent=e.message||e.code;}};
+/* ---------- users: one page for purchasing and sales. Purchasing rights are kept in access, sales rights in salesAccess ---------- */
+let UL=null,UE=null,UBR=-1;
+const SB=[['sabry','صبري'],['noha','نهى حمدان'],['zayed','زايد'],['nazmy','نظمي'],['mokhles','مخلص'],['cc','الكول سنتر'],['basiouny','البسيوني']];
+const cks=(el,L,pre)=>{el.innerHTML=`<label class="ck"><input type="checkbox" value="*" id="${pre}All" checked> <b>كل الفروع</b></label>`+L.map(([v,n])=>`<label class="ck"><input type="checkbox" value="${esc(v)}"> ${esc(n)}</label>`).join('');
+  el.onchange=e=>{const all=el.querySelector('[value="*"]');if(e.target===all){if(all.checked)el.querySelectorAll('input').forEach(i=>i.checked=i===all);}else all.checked=false;};};
+const pick=el=>{const v=[...el.querySelectorAll('input:checked')].filter(i=>!i.closest('label').hidden).map(i=>i.value);return v.includes('*')?null:v;};// null = every branch
+const setPick=(el,L)=>el.querySelectorAll('input').forEach(i=>i.checked=L?L.includes(i.value):i.value==='*');
+function permUI(){const a=$('uAdm').checked;$('uPerm').hidden=a;[['bOn','pB'],['sOn','pS']].forEach(([c,b])=>{$(b).classList.toggle('off',!$(c).checked);$(b).querySelector('.in').hidden=!$(c).checked;});
+  const ro=$('sRole').value;$('sBrW').hidden=ro==='ccm';$('sPayW').hidden=ro==='acc';// closings are typed for the five pharmacies only
+  $('sBr').querySelectorAll('[value=cc],[value=basiouny]').forEach(i=>i.closest('label').hidden=ro==='acc');}
+['uAdm','bOn','sOn','sRole'].forEach(id=>$(id).onchange=permUI);
+function editUser(u){UE=u;const a=u&&u.a,s=u&&u.s;$('uT').textContent=u?'تعديل صلاحيات '+(u.name||u.login):'إضافة مستخدم';$('uName').value=u?u.name:'';$('uLog').value=u?u.login:'';$('uLog').disabled=!!u;$('uPw').value='';$('uPwL').hidden=!!u;
+  $('uAdm').checked=!!(a&&a.role==='admin');$('bOn').checked=!!(a&&a.role!=='admin');$('sOn').checked=!!s;$('bDept').value=a&&a.dept||'med';$('bDel').checked=!!(a&&a.del);setPick($('bBr'),a&&a.br||null);
+  $('sRole').value=s?s.role:'view';setPick($('sBr'),s&&!s.all?s.br:null);$('sPay').checked=!!(s&&s.pay);$('uSaveB').textContent=u?'حفظ الصلاحيات':'إضافة';$('uNo').hidden=!u;permUI();}
+async function renderUsers(force){if(!FULL)return;if(!UL||force){
+    try{const [A,Z]=(await Promise.all([FB.S.list('access'),FB.S.list('salesAccess')])).map(x=>JSON.parse(x));const m=new Map();A.forEach(a=>m.set(a.id,{id:a.id,name:a.name||'',login:a.login||a.id,a}));Z.forEach(z=>{const u=m.get(z.id)||{id:z.id,name:z.name||'',login:z.login||z.id};u.s=z;m.set(z.id,u);});UL=[...m.values()].sort((x,y)=>x.name.localeCompare(y.name,'ar'));}
+    catch(c){$('uTbl').innerHTML=`<tr><td class="empty">مش قادر أقرا المستخدمين (${esc(c)})</td></tr>`;return;}
+    UBR=-1;UE=null;}
+  if(UBR!==BR.length){UBR=BR.length;cks($('bBr'),BR.map(b=>[b.id,b.name]),'b');cks($('sBr'),SB,'s');editUser(UE);}// the store list can arrive after the users
+  const names=(L,all)=>L?L.map(k=>(all.find(x=>x[0]===k)||[k,k])[1]).join('، ')||'مفيش':'كل الفروع',pb=BR.map(b=>[b.id,b.name]);
+  const buy=a=>!a?'—':a.role==='admin'?'كل حاجة':`${a.dept==='all'?'أدوية ومستحضرات':DEPT[a.dept]||''} · ${names(a.br,pb)}`;
+  const sel=u=>u.a&&u.a.role==='admin'?'كل حاجة':!u.s?'—':u.s.role==='ccm'?`الكول سنتر${u.s.pay?' + المرتبات':''}`:`${u.s.role==='acc'?'المحاسب':'يشوف'} · ${names(u.s.all?null:u.s.br,SB)}${u.s.pay?' + المرتبات':''}`;
+  $('uTbl').innerHTML='<thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>المشتريات</th><th>المبيعات</th><th></th></tr></thead><tbody>'+`<tr><td>الأدمن الرئيسي</td><td>${esc(FB.SUPER)}</td><td>كل حاجة</td><td>كل حاجة</td><td></td></tr>`+
+    UL.filter(u=>u.id!==FB.SUPER).map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.login)}</td><td>${esc(buy(u.a))}</td><td>${esc(sel(u))}</td><td style="white-space:nowrap"><button class="btn sec" data-ed="${esc(u.id)}">تعديل</button> <button class="btn sec" data-rm="${esc(u.id)}">شيل</button></td></tr>`).join('')+'</tbody>';}
+$('uTbl').onclick=async e=>{const ed=e.target.closest('[data-ed]'),rm=e.target.closest('[data-rm]'),m=$('uM');
+  if(ed){editUser(UL.find(u=>u.id===ed.dataset.ed));m.textContent='';$('uT').scrollIntoView({block:'center'});}
+  if(rm){if(!rm.dataset.sure){rm.dataset.sure=1;rm.textContent='متأكد؟ دوس تاني';return;}
+    try{await FB.S.batch(JSON.stringify([['access/'+rm.dataset.rm,null],['salesAccess/'+rm.dataset.rm,null]]));m.className='msg ok';m.textContent='اتشال، ومش هيقدر يدخل.';await renderUsers(true);}catch(c){m.className='msg err';m.textContent='محصلش: '+c;}}};
+$('uNo').onclick=()=>{editUser(null);$('uM').textContent='';};
+$('uSaveB').onclick=async()=>{const m=$('uM'),bad=t=>{m.className='msg err';m.textContent=t;},name=$('uName').value.trim(),login=$('uLog').value.trim(),pw=$('uPw').value.trim(),adm=$('uAdm').checked,b=!adm&&$('bOn').checked,s=!adm&&$('sOn').checked;
+  if(!name||!login)return bad('اكتب الاسم واسم المستخدم');if(login.includes('@')&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(login))return bad('الإيميل مش مظبوط');
+  const id=UE?UE.id:FB.toEmail(login);if(!UE&&(id===FB.SUPER||(UL||[]).some(u=>u.id===id)))return bad('اسم المستخدم ده موجود. دوس «تعديل» قدامه تحت.');
+  if(!UE&&pw.length<6)return bad('الباسورد لازم 6 حروف أو أرقام على الأقل');if(!adm&&!b&&!s)return bad('اختار المشتريات أو المبيعات أو الاتنين');
+  const bb=pick($('bBr')),sb=pick($('sBr')),role=$('sRole').value;if(b&&bb&&!bb.length)return bad('اختار فروع المشتريات');if(s&&role!=='ccm'&&sb&&!sb.length)return bad('اختار فروع المبيعات');
+  const old=UE&&UE.a||{},olds=UE&&UE.s||{},A=adm||b?{name,login:old.login||login,role:adm?'admin':'buyer',dept:adm?'all':$('bDept').value,added:old.added||today()}:null;
+  if(b){if(bb)A.br=bb;if($('bDel').checked)A.del=true;}
+  const Z=s?{name,login:olds.login||login,role,all:role!=='ccm'&&!sb,br:role==='ccm'?['cc']:sb||[],pay:role!=='acc'&&$('sPay').checked,added:olds.added||today()}:null;
+  $('uSaveB').disabled=true;m.className='msg';m.textContent='جاري الحفظ…';
+  try{const st=UE?'':await FB.S.mkUser(login,pw);await FB.S.batch(JSON.stringify([['access/'+id,A],['salesAccess/'+id,Z]]));const ed=!!UE;await renderUsers(true);m.className='msg ok';
+    m.textContent=ed?`اتحفظت صلاحيات ${name}. هتظهر عنده لما يفتح البرنامج تاني.`:st==='old'?`اتضاف ${name}، بس اسم المستخدم ده ليه باسورد قديم، فهيدخل بالقديم.`:`اتضاف ${name}. ابعتله اللينك واسم المستخدم والباسورد.`;}
+  catch(c){bad(c==='permission-denied'?'مش مسموح لك تعدّل المستخدمين':'محصلش: '+(c.message||c));}
+  $('uSaveB').disabled=false;};
+let BTAB='order';
+window.BUY={go(t){if(t)S.tab=t;else S.tab=BTAB;showTab();}};
 
 /* ---------- tabs, branches, start ---------- */
 // purchasing sees only the daily upload and the daily order; the owner (and editors) see everything
@@ -1003,12 +1065,12 @@ document.querySelectorAll('#tabs button').forEach(b=>b.hidden=!FULL&&!keep.inclu
   if(LOCK){S.dept=LOCK;const sel=$('uDept');sel.value=LOCK;sel.disabled=true;[...sel.options].forEach(o=>o.hidden=o.value!==LOCK);}
   if(!FULL&&!keep.includes(S.tab)){S.tab='order';showTab();}}
 function showTab(){if(!FULL&&!['order','up','tr'].includes(S.tab))S.tab='order';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));document.querySelectorAll('main section').forEach(s=>s.hidden=s.dataset.v!==S.tab);render();}
-$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;if(S.tab==='log')LOGB=null;showTab();});
+$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{BTAB=S.tab=b.dataset.t;if(S.tab==='log')LOGB=null;showTab();});
 ['oQ','dQ','vQ','nQ','gQ'].forEach(id=>{let t;$(id).oninput=()=>{clearTimeout(t);t=setTimeout(render,200);};});$('oHide').onchange=render;$('nAll').onchange=render;
 $('brSel').onchange=e=>loadBranch(e.target.value).catch(err=>setStatus('مش قادر أحمّل: '+(err.message||err.code),'err'));
 $('brAdd').onclick=()=>{$('dlg').hidden=false;$('dlgName').value='';$('dlgName').focus();};$('dlgNo').onclick=()=>$('dlg').hidden=true;
 $('dlgOk').onclick=async()=>{const name=$('dlgName').value.trim();if(!name)return;const id=name.normalize('NFKD').replace(/[^\w؀-ۿ]+/g,'_').replace(/[؀-ۿ]/g,c=>'u'+c.charCodeAt(0).toString(16)).slice(0,60)||('b'+Date.now());
-  try{await brRef(id).set({name,created:today(),rules:DEF});$('dlg').hidden=true;await loadBranches();$('brSel').value=id;await loadBranch(id);S.tab='setup';showTab();}catch(e){setStatus('مش قادر أضيف الفرع: '+(e.message||e.code),'err');}};
+  try{await brRef(id).set({name,created:today(),rules:DEF});$('dlg').hidden=true;await loadBranches();$('brSel').value=id;await loadBranch(id);FB.open('set','setup');}catch(e){setStatus('مش قادر أضيف الفرع: '+(e.message||e.code),'err');}};
 (async()=>{db=await claude.use('db');user=await claude.use('user');
   if(!db){setStatus('مش قادر أوصل للبيانات.','err');return;}
   try{me=user?await user.id():null;}catch(e){}
@@ -1018,7 +1080,10 @@ $('dlgOk').onclick=async()=>{const name=$('dlgName').value.trim();if(!name)retur
   applyRole();if(FULL)S.dept='all';
   try{await loadBranches();if(!BR.length){setStatus('ابدأ بإضافة فرع (زرار + فرع فوق)، وبعدها الإعداد الأول.');render();return;}
     // every time the app opens with more than one store, ask which store the order is for
-    if(BR.length>1){const id=await new Promise(res=>{$('brPickL').innerHTML=BR.map(b=>`<button class="btn" data-id="${esc(b.id)}" style="min-width:120px;font-size:18px">${esc(b.name)}</button>`).join('');$('brPickL').querySelectorAll('button').forEach(x=>x.onclick=()=>{$('brPick').hidden=true;res(x.dataset.id);});$('brPick').hidden=false;});$('brSel').value=id;try{localStorage.setItem('ord-br',id);}catch(e){}}
+    if(S.tab==='users')render();
+    const only=!FULL&&user.acc&&user.acc()?.br,PB=Array.isArray(only)?BR.filter(b=>only.includes(b.id)):BR;
+    if(!PB.length){setStatus('مفيش فرع متحدد لك في المشتريات. كلّم الأدمن.','err');return;}$('brSel').value=PB[0].id===undefined?'':PB.some(b=>b.id===$('brSel').value)?$('brSel').value:PB[0].id;
+    if(PB.length>1){const id=await new Promise(res=>{$('brPickL').innerHTML=PB.map(b=>`<button class="btn" data-id="${esc(b.id)}" style="min-width:120px;font-size:18px">${esc(b.name)}</button>`).join('');$('brPickL').querySelectorAll('button').forEach(x=>x.onclick=()=>{$('brPick').hidden=true;res(x.dataset.id);});$('brPick').hidden=false;});$('brSel').value=id;try{localStorage.setItem('ord-br',id);}catch(e){}}
     await loadBranch($('brSel').value);}
   catch(e){setStatus('مش قادر أوصل للبيانات: '+(e.message||e.code),'err');}})();
 $('sAsof').value=today();

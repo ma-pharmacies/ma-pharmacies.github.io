@@ -168,6 +168,10 @@ body.locked>.wrap{display:none}body:not(.locked)>#gate{display:none}
 .bar2,.bar2 .tabs{max-width:100%}.bar2 .tabs{overflow-x:auto;scrollbar-width:none}.bar2 .tabs button{flex:none;white-space:nowrap}
 #tgHost,#gslot{display:block;margin-top:12px}
 .filters[hidden],.tabs button[hidden],.chip[hidden]{display:none!important}
+#pick{position:fixed;inset:0;z-index:70;background:rgba(6,34,58,.55);display:grid;place-items:center;padding:16px}#pick[hidden]{display:none}
+#pick .bx{background:#fff;border-radius:18px;padding:22px;width:min(520px,100%);text-align:center;font-family:Cairo,sans-serif}#pick h2{margin:0 0 14px;font:800 19px Cairo,sans-serif;color:var(--navy)}
+#pick .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}#pick button{height:48px;border:0;border-radius:12px;background:#0B7A80;color:#fff;font:700 17px Cairo,sans-serif;cursor:pointer}#pick .all{grid-column:1/-1;background:var(--navy)}#pick button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+body.m-data .banner,body.m-data .filters,body.m-data .bar2,body.m-data .foot{display:none}body.m-data>.wrap{padding-top:16px}
 #boot{max-width:560px;margin:12vh auto;padding:24px;text-align:center;font:600 16px/1.8 Cairo,sans-serif;color:var(--navy)}#boot p{font-weight:400;color:var(--muted);margin:6px 0 16px}
 #toast{position:fixed;inset-inline:0;bottom:18px;margin:auto;width:max-content;max-width:92vw;background:#0E2A3D;color:#fff;border-radius:12px;padding:10px 18px;font:600 14px Cairo,sans-serif;z-index:60}#toast.e{background:#A33522}
 </style>
@@ -206,8 +210,6 @@ body.locked>.wrap{display:none}body:not(.locked)>#gate{display:none}
       <button role="tab" data-t="tgt"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>Target 2027</button>
       <button role="tab" data-t="acc">شاشة المحاسب</button>
       <button role="tab" data-t="ccin">إدخال الكول سنتر</button>
-      <button role="tab" data-t="data">Add / update data</button>
-      <button role="tab" data-t="usr">المستخدمين</button>
     </div>
     <span class="hint" id="hint"></span>
   </div>
@@ -405,6 +407,7 @@ body.locked>.wrap{display:none}body:not(.locked)>#gate{display:none}
   <p class="foot" id="foot"></p>
 </div>
 <div id="tip" role="tooltip"></div>
+<div id="pick" dir="rtl" role="dialog" aria-label="تحديد الفرع" hidden><div class="bx"><h2>برجاء تحديد الفرع المراد عرض مبيعاته</h2><div class="g" id="pickL"></div></div></div>
 
 <template id="tgt-tpl"><style>
 :host{color-scheme:light;
@@ -606,26 +609,12 @@ function calc(p,P){
 }
 /* ---------- who can open what (enforced by the Firestore rules) ---------- */
 const me=()=>MA.me;
-const allowed=u=>u.role==='admin'?['all',...D.map(p=>p.k),'acc','ccin','users']:u.role==='mgr'?[u.k]:u.role==='ccm'?['cc','ccin']:['acc'];
-const ROLES={mgr:'مدير صيدلية',acc:'المحاسب',ccm:'مدير الكول سنتر'};
-const SEES=u=>u.role==='mgr'?`${esc((BR.find(b=>b.k===u.k)||{n:u.k}).n)} بس: المبيعات والتارجت ومرتبات الفرع`:u.role==='acc'?'شاشة المحاسب بس':'الكول سنتر بس: المبيعات والتارجت والمرتبات والإدخال';
-function usersScreen(){
-  return `<section class="screen"><div class="crumb">مستخدمين المبيعات</div><div class="sub">انت اللي بتحط الباسورد لكل واحد، وبتبعتله اللينك واسم المستخدم والباسورد. مستخدمين المشتريات ليهم شاشتهم في «الإعداد والقواعد» جوه المشتريات.</div>
-  <form id="ufrm" class="t" autocomplete="off"><div class="ctl" style="margin:0">
-   <label for="u-n">الاسم<input id="u-n" autocomplete="off"></label>
-   <label for="u-l">اسم المستخدم<input id="u-l" autocomplete="off"></label>
-   <label for="u-p">الباسورد (6 حروف أو أكتر)<input id="u-p" type="text" autocomplete="off" dir="ltr"></label>
-   <label for="u-r">الصلاحية<select id="u-r">${Object.entries(ROLES).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label>
-   <label for="u-k" id="u-kl">الصيدلية<select id="u-k">${BR.map(b=>`<option value="${b.k}">${esc(b.n)}</option>`).join('')}</select></label>
-   <button class="btn" type="submit">إضافة</button></div><p class="tn" id="u-m" aria-live="polite"></p></form>
-  <div class="t" style="margin-top:12px"><div class="scroll"><table><thead><tr><th class="name">الاسم</th><th>اسم المستخدم</th><th>الصلاحية</th><th>بيشوف</th><th></th></tr></thead><tbody id="u-t"><tr><td colspan="5" class="mut">جاري التحميل…</td></tr></tbody></table></div>
-  <p class="note">لو حد نسي الباسورد: شيله من هنا وضيفه تاني باسم مستخدم مختلف وباسورد جديد.</p></div></section>`;
-}
-async function loadUsers(){const t=$id('u-t');if(!t)return;try{const L=JSON.parse(await MA.S.list('salesAccess'));
-  t.innerHTML=L.map(u=>`<tr><td class="name">${esc(u.name||'')}</td><td>${esc(u.login||u.id)}</td><td>${ROLES[u.role]||''}</td><td>${SEES(u)}</td><td class="n"><button class="btn l" style="height:36px;color:#fff" data-udel="${esc(u.id)}">شيل</button></td></tr>`).join('')||'<tr><td colspan="5" class="mut">لسه مفيش حد متضاف.</td></tr>'}catch(c){t.innerHTML=`<tr><td colspan="5" class="mut">مش قادر أقرا المستخدمين (${esc(c)})</td></tr>`}}
+const FULL6=D.length===6,ENT=BR.filter(b=>D.some(p=>p.k===b.k));
+const allowed=u=>u.role==='admin'?['all',...D.map(p=>p.k),'acc','ccin']:u.role==='ccm'?['cc','ccin']:u.role==='acc'?['acc']:[...(FULL6?['all']:[]),...D.map(p=>p.k)];
+const accK=()=>{const k=Store.ui().ap;return ENT.some(b=>b.k===k)?k:(ENT[0]||{}).k};
 function chips(){
   const br=D.filter(p=>!p.cc);const T=sum(br.map(p=>sum(p.t))),S26=sum(br.map(p=>sum(p.s26)));
-  if(me().role!=='admin'){$id('bchips').innerHTML='';return}$id('bchips').innerHTML=`<span>تارجت الشركة 2027 <b>${fM(T)}</b></span><span>بيع 2026 <b>${fM(S26)}</b></span><span>النمو المطلوب <b>${sg(T/S26-1)}</b></span>`;
+  if(!FULL6){$id('bchips').innerHTML='';return}$id('bchips').innerHTML=`<span>تارجت الشركة 2027 <b>${fM(T)}</b></span><span>بيع 2026 <b>${fM(S26)}</b></span><span>النمو المطلوب <b>${sg(T/S26-1)}</b></span>`;
 }
 function controls(P){
   const segs=[['day','اليوم'],['month','الشهر'],['quarter','الربع'],['year','السنة']];
@@ -695,9 +684,9 @@ function ccDaily(P){
   <p class="note">الأرقام دي بيكتبها مدير الكول سنتر من شاشة إدخال الكول سنتر.</p>`;
 }
 function accScreen(){
-  const P=period(),k=Store.ui().ap||'sabry',p=D.find(x=>x.k===k);
+  const P=period(),k=accK(),p=D.find(x=>x.k===k);
   return `<section class="screen"><div class="crumb">شاشة المحاسب</div><div class="sub">اختار الصيدلية واكتب تقفيل كل شيفت. الرقم بيظهر على طول في صفحة الصيدلية عند المدير.</div>
-  <div class="ctl"><label for="acc-p">الصيدلية<select id="acc-p">${BR.map(b=>`<option value="${b.k}"${b.k===k?' selected':''}>${esc(b.n)}</option>`).join('')}</select></label></div>
+  <div class="ctl"><label for="acc-p">الصيدلية<select id="acc-p">${ENT.map(b=>`<option value="${b.k}"${b.k===k?' selected':''}>${esc(b.n)}</option>`).join('')}</select></label></div>
   <div class="t">${entry(p,P,true)}</div></section>`;
 }
 function ccScreen(){
@@ -854,7 +843,7 @@ function pharm(p){
    <div class="t wide">${monthTable(p)}</div>
    <div class="t wide">${quarterInc(p)}</div>
    <div class="t wide">${lastYear(p)}</div>
-   <div class="t wide">${salaries(p)}</div>
+   ${me().pay?`<div class="t wide">${salaries(p)}</div>`:''}
   </div></section>`;
 }
 function sales26(){
@@ -892,12 +881,11 @@ function overview(){
 
 /* ---------- render and events ---------- */
 let cur='all',ro=null,ro2=null;
-const unit=()=>cur==='acc'?D.find(x=>x.k===(Store.ui().ap||'sabry')):cur==='ccin'?D.find(x=>x.cc):D.find(x=>x.k===cur);
+const unit=()=>cur==='acc'?D.find(x=>x.k===accK()):cur==='ccin'?D.find(x=>x.cc):D.find(x=>x.k===cur);
 function render(keep){
   const v=$id('view'),ok=allowed(me());cur=ok.includes(HASH)?HASH:ok[0];HASH=cur;
   $id('sv').hidden=!['acc','ccin'].includes(cur);Store.show();
-  $id('bchips').hidden=['acc','ccin','users'].includes(cur);chips();
-  if(cur==='users'){v.innerHTML=usersScreen();loadUsers();return}
+  $id('bchips').hidden=['acc','ccin'].includes(cur);chips();
   const p=D.find(x=>x.k===cur);
   const sc=v.querySelector('.scroll[style*="max-height"]')?.scrollTop||0;
   v.innerHTML=cur==='acc'?accScreen():cur==='ccin'?ccScreen():p?pharm(p):overview();
@@ -939,21 +927,7 @@ view.addEventListener('change',e=>{
 });
 view.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b){Store.setUi({mode:b.dataset.mode});render();return}const c=e.target.closest('[data-ccday]');if(c){const u=Store.ui();Store.setUi({cm:u.cm??period().m,cd:+c.dataset.ccday});render()}});
 view.addEventListener('focusout',e=>{if(e.target.matches('input[data-date],input[data-sm]')){clearTimeout(tm);setTimeout(()=>{if(!view.contains(root.activeElement)||!root.activeElement.matches('input'))render()},0)}});
-root.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();const k=a.getAttribute('href').slice(1);if(D.some(p=>p.k===k)||k==='all'){if(api.onPick&&me()?.role==='admin')api.onPick(k);else{HASH=k;render()}}else{HASH=k;render()}});
-view.addEventListener('change',e=>{if(e.target.id==='u-r')$id('u-kl').style.display=e.target.value==='mgr'?'':'none'});
-view.addEventListener('submit',async e=>{
-  if(e.target.id!=='ufrm')return;e.preventDefault();
-  const g=x=>$id(x).value.trim(),m=$id('u-m'),n=g('u-n'),l=g('u-l'),pw=g('u-p'),role=g('u-r'),bt=e.target.querySelector('button');
-  if(!n||!l){m.textContent='اكتب الاسم واسم المستخدم.';return}if(pw.length<6){m.textContent='الباسورد لازم 6 حروف أو أرقام على الأقل.';return}
-  bt.disabled=true;m.textContent='جاري الإضافة…';
-  try{const st=await MA.S.addUser(n,l,pw,role,role==='mgr'?g('u-k'):'');['u-n','u-l','u-p'].forEach(x=>$id(x).value='');await loadUsers();
-    m.textContent=st==='old'?`اتضاف ${n}، بس اسم المستخدم ده ليه باسورد قديم، فهيدخل بالقديم مش باللي كتبته دلوقتي.`:`اتضاف ${n}. ابعتله اللينك واسم المستخدم والباسورد.`}
-  catch(c){m.textContent=c==='permission-denied'?'مش مسموح: قواعد الحماية الجديدة لسه متنشرتش.':'محصلش: '+c}
-  bt.disabled=false;
-});
-view.addEventListener('click',async e=>{const b=e.target.closest('[data-udel]');if(!b)return;
-  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟ دوس تاني';return}
-  try{await MA.S.del('salesAccess/'+b.dataset.udel)}catch(c){$id('u-m').textContent='محصلش: '+c}loadUsers()});
+root.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();const k=a.getAttribute('href').slice(1);if(D.some(p=>p.k===k)||k==='all'){if(api.onPick)api.onPick(k);else{HASH=k;render()}}else{HASH=k;render()}});
 /* salaries come from an Excel sheet the owner uploads, never typed day by day */
 let XLSXlib=null;
 const loadXlsx=()=>(XLSXlib=XLSXlib||window.XLSX||null)?Promise.resolve(XLSXlib):new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>{XLSXlib=window.XLSX;ok(XLSXlib)};s.onerror=no;document.head.appendChild(s)});
@@ -985,14 +959,14 @@ view.addEventListener('change',e=>{
   })).catch(()=>{msg.textContent='معرفتش أقرا الملف. جرّب تحفظه xlsx وترفعه تاني.'});
 });
 /* figures typed by someone else show up by themselves; whoever is typing keeps the cursor where it is */
-MA.S.on=(kind,k,months)=>{Store.remote(kind,k,months);if(cur==='users')return;const a=root.activeElement;if(a&&a.matches&&a.matches('input[data-date]'))later();else render()};
+MA.S.on=(kind,k,months)=>{Store.remote(kind,k,months);const a=root.activeElement;if(a&&a.matches&&a.matches('input[data-date]'))later();else render()};
 Object.assign(api,{open(k,ap){if(ap)Store.setUi({ap});HASH=k;render()}});
 render();
 };
 </script>
 <script>
 function startSales(MA){
-const RAW=MA.raw,ME=MA.me,ONLY=ME.role!=='admin';
+const RAW=MA.raw,ME=MA.me,ADM=ME.role==='admin',PAY=!!ME.pay;let ONLY=false;
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const MF=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const BCOL=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'];
@@ -1020,6 +994,7 @@ function reindex(){
   ROWS.forEach(r=>{if(DELIVERY_ONLY.includes(r.b)){if(r.s!=null)r.ds=r.s;if(r.inv!=null)r.di=r.inv;}
     if(!BR.includes(r.b))BR.push(r.b);IDX.set(r.b+'|'+r.m,r);if(r.s!=null)ys.add(yOf(r.m));});
   YEARS=[...ys].sort();
+  ONLY=BR.length===1;
   BR.forEach((b,i)=>{if(!COLOR[b])COLOR[b]=BCOL[Object.keys(COLOR).length%BCOL.length];});
 }
 reindex();
@@ -1033,7 +1008,7 @@ function lastMonthWithData(y,brs){let mx=0;(brs||BR).forEach(b=>{for(let m=1;m<=
 function dataMonths(){const s=new Set();ROWS.forEach(r=>{if(hasS(r))s.add(r.m);});return [...s].sort();}
 
 /* ---------- metrics ---------- */
-const METRICS=[
+const ALLM=[
   {k:'sales',l:'Sales',f:'egp',ch:1,good:1},
   {k:'inv',l:'Invoices',f:'num',ch:1,good:1},
   {k:'avg',l:'Avg invoice',f:'egp2',ch:1,good:1,ratio:1},
@@ -1047,7 +1022,8 @@ const METRICS=[
   {k:'tg',l:'Target',f:'egp',good:0},
   {k:'sal',l:'Salaries',f:'egp',good:0},
   {k:'salp',l:'Salaries % of sales',f:'pct',good:-1,ratio:1}];
-const MET=Object.fromEntries(METRICS.map(m=>[m.k,m]));
+const METRICS=ALLM.filter(m=>PAY||!['sal','salp'].includes(m.k));
+const MET=Object.fromEntries(ALLM.map(m=>[m.k,m]));
 function chan(r){const ds=r.ds||0,di=r.di||0;
   if(F.ch==='d')return{s:ds,i:di};if(F.ch==='i')return{s:r.s-ds,i:(r.inv||0)-di};return{s:r.s,i:r.inv||0};}
 // like = another year: only count a branch-month if that branch also has data for the same month in that year (fair comparison)
@@ -1176,10 +1152,13 @@ function deltaTxt(a,b,f){if(a==null||b==null)return'—';if(f==='pct')return((a-
 // branch in the sales data -> pharmacy in the target dashboard
 const TG={SABRY:'sabry',NOHA:'noha',ZAYED:'zayed',NAZMY:'nazmy',MOKHLES:'mokhles',CALLCENTER:'cc'};
 function openTarget(b){F.br=b?new Set([b]):new Set();buildFilters();document.querySelector('#tabs [data-t=tgt]').click();}
-const ENTRY={acc:'acc',ccin:'ccin',usr:'users'};
+const ENTRY={acc:'acc',ccin:'ccin'},FULL6=MA.D.length===6;
 function renderSide(){const b=F.br.size===1?[...F.br][0]:null;document.getElementById('hint').textContent='';document.getElementById('tgNone').hidden=true;document.getElementById('tgSlot').hidden=false;
   TARGET.open(ENTRY[F.tab],F.tab==='acc'&&b&&TG[b]&&TG[b]!=='cc'?TG[b]:null);}
-function renderTarget(){const b=ONLY?BR[0]:F.br.size===1?[...F.br][0]:null,none=b&&!TG[b],n=document.getElementById('tgNone');
+function renderTarget(){let b=ONLY?BR[0]:F.br.size===1?[...F.br][0]:null;
+  // someone who has a few pharmacies has no company-wide target page: open the first one
+  if(!b&&!FULL6){b=selBr().find(x=>TG[x])||BR.find(x=>TG[x]);F.br=new Set([b]);buildFilters();}
+  const none=b&&!TG[b],n=document.getElementById('tgNone');
   document.getElementById('hint').textContent=ONLY?'':'Choose a pharmacy above to see its target';
   n.hidden=!none;document.getElementById('tgSlot').hidden=!!none;
   if(none){n.innerHTML=`<h3>No 2027 target for ${nice(b)}</h3><p>The target dashboard covers ${Object.keys(TG).map(nice).join(', ')}.</p>`;return;}
@@ -1272,7 +1251,7 @@ function renderOverview(){
   const ch_=(a,b)=>a!=null&&b?(a-b)/b:null;
   const rows=brs.map(b=>{const a=agg([b],cur),p=agg([b],prev,y),p2=y2?agg([b],cur.map(k=>key(y-2,mOf(k))),y):null;return{b,s:mv(a,'sales'),ly:mv(p,'sales'),l2:p2?mv(p2,'sales'):null,yoy:ch_(mv(a,'sales'),mv(p,'sales')),yoy2:p2?ch_(mv(a,'sales'),mv(p2,'sales')):null,
     ach:mv(a,'ach'),inv:mv(a,'inv'),avg:mv(a,'avg'),dlv:mv(a,'dlv'),sal:mv(a,'sal'),salp:mv(a,'salp'),est:a.salEst};});
-  const cols2=[['b','Branch'],['s','Sales'],['ly',pv?'Sales '+(y-1):'—'],['l2','Sales '+(y-2)],['yoy','vs '+(y-1)],['yoy2','vs '+(y-2)],['ach','Target (in-store)'],['inv','Invoices'],['avg','Avg invoice'],['dlv','Delivery'],['sal','Salaries'],['salp','Salary %']].filter(c=>(pv||!['ly','yoy'].includes(c[0]))&&(y2||!['l2','yoy2'].includes(c[0])));
+  const cols2=[['b','Branch'],['s','Sales'],['ly',pv?'Sales '+(y-1):'—'],['l2','Sales '+(y-2)],['yoy','vs '+(y-1)],['yoy2','vs '+(y-2)],['ach','Target (in-store)'],['inv','Invoices'],['avg','Avg invoice'],['dlv','Delivery'],['sal','Salaries'],['salp','Salary %']].filter(c=>(PAY||!['sal','salp'].includes(c[0]))&&(pv||!['ly','yoy'].includes(c[0]))&&(y2||!['l2','yoy2'].includes(c[0])));
   rows.sort((a,b)=>{const k=F.sort;if(k==='b')return F.sortDir*(nice(a.b)<nice(b.b)?-1:1);return F.sortDir*((a[k]??-Infinity)-(b[k]??-Infinity));});
   const yoyF=v=>v==null?'—':`<span class="d ${v>=0?'up':'dn'}">${v>=0?'▲ +':'▼ '}${(v*100).toFixed(1)}%</span>`;
   const fm={s:v=>fmt(v,'egp',1).replace('EGP ',''),ly:v=>fmt(v,'egp',1).replace('EGP ',''),l2:v=>fmt(v,'egp',1).replace('EGP ',''),yoy2:yoyF,yoy:v=>v==null?'—':`<span class="d ${v>=0?'up':'dn'}">${v>=0?'▲ +':'▼ '}${(v*100).toFixed(1)}%</span>`,
@@ -1642,10 +1621,12 @@ function renderEntry(){
 document.getElementById('eMonth').onchange=renderEntry;
 // each branch is one document, so only the branches that changed are written
 const docId=b=>TG[b]||b.toLowerCase().replace(/[\\/.#$\[\]\s]+/g,'_');
-const histDoc=(b,i)=>JSON.stringify({b,o:i,rows:JSON.stringify(ROWS.filter(r=>r.b===b)),inv:JSON.stringify(INV.filter(r=>r.b===b))});
+// salaries sit in a document of their own (salesPay), so a user without the salaries permission never receives them
+const histDoc=(b,i)=>JSON.stringify({b,o:i,rows:JSON.stringify(ROWS.filter(r=>r.b===b).map(({sal,se,...x})=>x)),inv:JSON.stringify(INV.filter(r=>r.b===b))});
+const payDoc=b=>JSON.stringify({rows:JSON.stringify(Object.fromEntries(ROWS.filter(r=>r.b===b).map(r=>[r.m,[r.sal??null,!!r.se]])))});
 const SAVED=new Map();
 function persist(){const all=[...new Set([...BR,...SAVED.keys()])];
-  Promise.all(all.map((b,i)=>{const d=histDoc(b,i);if(SAVED.get(b)===d)return 0;return MA.S.merge('salesHist/'+docId(b),d).then(()=>{SAVED.set(b,d);return 1})}))
+  Promise.all(all.map((b,i)=>{const d=histDoc(b,i),y=payDoc(b),z=d+y;if(SAVED.get(b)===z)return 0;return MA.S.batch(JSON.stringify([['salesHist/'+docId(b),JSON.parse(d)],['salesPay/'+docId(b),JSON.parse(y)]]),1).then(()=>{SAVED.set(b,z);return 1})}))
     .then(L=>toast(L.some(Boolean)?'اتحفظ أونلاين ✓':'مفيش حاجة اتغيرت'),c=>toast('محصلش حفظ، دوس حفظ تاني: '+c,1));return true;}
 document.getElementById('eSave').onclick=()=>{
   const k=document.getElementById('eMonth').value;let n=0;
@@ -1884,12 +1865,24 @@ document.getElementById('sFile').onchange=async e=>{const f=e.target.files[0],ms
 function render(){hideTip();document.querySelector('.filters').hidden=!!ENTRY[F.tab];renderBanner();document.querySelector('.filters').classList.toggle('tg',F.tab==='tgt');document.querySelectorAll('.tgi').forEach(x=>x.classList.toggle('on',F.tab==='tgt'&&F.br.size===1&&F.br.has(x.dataset.tg)));
   if(F.tab==='ov')renderOverview();else if(F.tab==='cmp')renderCompare();else if(F.tab==='gr')renderGrowth();else if(F.tab==='sh')renderShifts();else if(F.tab==='sal')renderSalaries();else if(F.tab==='inv')renderInventory();else if(F.tab==='tgt')renderTarget();else if(ENTRY[F.tab])renderSide();else renderData();}
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(F.tab!=='data'&&!ENTRY[F.tab])render();},150);});
-BR.forEach((b,i)=>SAVED.set(b,histDoc(b,i)));
+BR.forEach((b,i)=>SAVED.set(b,histDoc(b,i)+payDoc(b)));
 // everyone gets only the tabs that match what the server lets them read
-const off=ONLY?['data','usr','acc'].concat(ME.role==='ccm'?[]:['ccin'],SHIFT_BR.includes(BR[0])?[]:['sh'],BR[0]==='CALLCENTER'?['inv']:[]):[];
+const off=[].concat(ADM?[]:['acc'],ADM||ME.role==='ccm'?[]:['ccin'],PAY?[]:['sal'],BR.some(b=>SHIFT_BR.includes(b))?[]:['sh'],BR.every(b=>DELIVERY_ONLY.includes(b))?['inv']:[]);
 off.forEach(t=>document.querySelector(`#tabs [data-t=${t}]`).hidden=true);
+if(!PAY)['kP','kR'].forEach(x=>document.getElementById(x).closest('.t').hidden=true);
 {const h=document.createElement('div');h.id='tgHost';document.getElementById('tgSlot').appendChild(h);TargetApp(h,TARGET,MA);}
-document.body.classList.remove('locked');buildFilters();render();
+document.body.classList.remove('locked');buildFilters();
+// like purchasing: with more than one branch, ask which one before showing anything
+const AR={SABRY:'صبري',NOHA:'نهى حمدان',ZAYED:'زايد',NAZMY:'نظمي',MOKHLES:'مخلص',BASIOUNY:'البسيوني',CALLCENTER:'الكول سنتر'};
+let asked=ONLY;
+function ask(){const p=document.getElementById('pick'),l=document.getElementById('pickL');
+  l.innerHTML='<button class="all" data-b="">كل الفروع</button>'+BR.map(b=>`<button data-b="${b}">${AR[b]||nice(b)}</button>`).join('');
+  l.onclick=e=>{const x=e.target.closest('button');if(!x)return;asked=true;p.hidden=true;F.br=x.dataset.b?new Set([x.dataset.b]):new Set();buildFilters();render();};p.hidden=false;l.firstChild.focus();}
+// the settings page shows only the data entry part of this frame
+window.setMode=m=>{const d=m==='data'&&ADM;document.body.classList.toggle('m-data',d);document.getElementById('pick').hidden=true;scrollTo(0,0);
+  if(d){F.tab='data';['ov','cmp','gr','sh','sal','inv','tgt','data'].forEach(t=>document.getElementById('sc-'+t).hidden=t!=='data');render();return;}
+  if(F.tab==='data')document.querySelector('#tabs [data-t=ov]').click();else render();if(!asked)ask();};
+window.setMode(MA.S.mode);
 if(ME.role==='ccm')document.querySelector('#tabs [data-t=ccin]').click();
 }
 
@@ -1900,33 +1893,41 @@ function toast(t,bad){let n=document.getElementById('toast');if(!n){n=document.c
   const me=JSON.parse(S.me),PH=['sabry','noha','zayed','nazmy','mokhles'],ALL=[...PH,'cc'];
   const fail=(t,p)=>{box.innerHTML='';box.append(t);const e=document.createElement('p');e.textContent=p||'';box.append(e)};
   try{
-    const own=me.role==='admin'?ALL:me.role==='mgr'?[me.k]:me.role==='ccm'?['cc']:PH;
-    const hist=me.role==='acc'?[]:me.role==='admin'?JSON.parse(await S.list('salesHist')):JSON.parse(await S.load(JSON.stringify(own.map(k=>'salesHist/'+k)))).map((d,i)=>d&&({...d,id:own[i]})).filter(Boolean);
-    const tgt=JSON.parse(await S.load(JSON.stringify(own.map(k=>'salesTgt/'+k)))).filter(Boolean).map(d=>JSON.parse(d.t));
-    if(me.role==='admin'&&!hist.length){importScreen(S,box);return}
+    me.pay=me.role==='admin'||!!me.pay;const adm=me.role==='admin',acc=me.role==='acc',every=adm||me.all;
+    const mine=me.role==='ccm'?['cc']:every?(acc?PH:[...ALL,'basiouny']):(me.br||[]).filter(k=>!acc||PH.includes(k)),own=mine.filter(k=>ALL.includes(k));
+    const docs=async(c,ks)=>JSON.parse(await S.load(JSON.stringify(ks.map(k=>c+'/'+k))));
+    let hist=acc?[]:adm?JSON.parse(await S.list('salesHist')):(await docs('salesHist',mine)).map((d,i)=>d&&({...d,id:mine[i]})).filter(Boolean);
+    const tgt=(await docs('salesTgt',own)).filter(Boolean).map(d=>JSON.parse(d.t));
+    if(adm&&!hist.length){importScreen(S,box);return}
     if(!tgt.length&&!hist.length){fail('لسه مفيش بيانات مبيعات','كلّم الأدمن يرفع بيانات المبيعات الأول.');return}
-    const sal=me.role==='acc'?[]:JSON.parse(await S.load(JSON.stringify(own.map(k=>'salesSal/'+k))));
+    // once, by the owner: move the salaries out of the sales documents
+    if(adm&&hist.some(d=>/"sal":/.test(d.rows))){await S.batch(JSON.stringify(hist.flatMap(d=>splitPay(d.id,{b:d.b,o:d.o,rows:JSON.parse(d.rows),inv:JSON.parse(d.inv||'[]'),h:d.h?JSON.parse(d.h):null}))));hist=JSON.parse(await S.list('salesHist'))}
+    if(me.pay){const ps=await docs('salesPay',hist.map(d=>d.id));hist.forEach((d,i)=>{const y=ps[i];if(!y)return;const m=JSON.parse(y.rows||'{}');d.rows=JSON.stringify(JSON.parse(d.rows).map(x=>m[x.m]?{...x,sal:m[x.m][0],se:m[x.m][1]}:x));if(d.h&&y.h)d.h=JSON.stringify({...JSON.parse(d.h),...JSON.parse(y.h)})})}
+    const sal=me.pay&&!acc?await docs('salesSal',own):[];
     const H=Object.fromEntries(hist.map(d=>[d.id,d.h?JSON.parse(d.h):{}])),live={days:{},cc:{},sal:Object.fromEntries(sal.map((d,i)=>[own[i],d&&d.j?JSON.parse(d.j):{}]))};
     const MA={S,me,live,D:tgt.map(t=>({...t,...(H[t.k]||{})})),SHN:Object.fromEntries(tgt.map(t=>[t.k,t.shn])),SHR:Object.fromEntries(tgt.map(t=>[t.k,t.shr])),BASIS:Object.fromEntries(tgt.map(t=>[t.k,(H[t.k]||{}).basis||{}])),
       raw:{source:'Mohamed & Abdelrahman Pharmacies',rows:hist.sort((a,b)=>a.o-b.o).flatMap(d=>JSON.parse(d.rows||'[]')),inv:hist.flatMap(d=>JSON.parse(d.inv||'[]'))}};
     // live figures: closings of my pharmacies and the call center deliveries that reach them
-    const days=me.role==='ccm'?[]:own.filter(k=>k!=='cc'),cc=me.role==='mgr'?[me.k]:PH,seen=[];
+    const days=me.role==='ccm'?[]:own.filter(k=>k!=='cc'),cc=own.includes('cc')?PH:own,seen=[];
     S.on=(kind,k,m)=>{const t={};Object.entries(m).forEach(([ym,d])=>Object.entries(d).forEach(([dd,e])=>{if(Object.keys(e).length)t[ym+'-'+dd]=e}));live[kind][k]=t};
     const watch=(kind,col,k)=>seen.push(new Promise((ok,no)=>S.watch(`${col}/${k}/m`,j=>{S.on(kind,k,JSON.parse(j));ok()},no)));
     days.forEach(k=>watch('days','salesDays',k));cc.forEach(k=>watch('cc','salesCc',k));
     await Promise.all(seen);
     box.hidden=true;
-    if(me.role==='acc'){const g=document.getElementById('gate');g.hidden=false;document.getElementById('gimg').src=document.querySelector('.brand img').src;const h=document.createElement('div');h.id='tgHost';document.getElementById('gslot').appendChild(h);TargetApp(h,{},MA)}
+    if(acc){const g=document.getElementById('gate');g.hidden=false;document.getElementById('gimg').src=document.querySelector('.brand img').src;const h=document.createElement('div');h.id='tgHost';document.getElementById('gslot').appendChild(h);TargetApp(h,{},MA)}
     else startSales(MA);
   }catch(c){console.error(c);const p=String(c&&c.message||c);fail(p.includes('permission')?'قواعد الحماية بتاعة المبيعات لسه متنشرتش':'مش قادر أحمّل المبيعات',p.includes('permission')?'انشر القواعد الجديدة في Firebase وبعدين افتح الصفحة تاني.':p)}
 })();
+// one branch as two documents: the sales, and the salaries that only some users may read
+function splitPay(k,x){const PF=['sb','sb27','sdoc','sdel','sdoc27','sdel27','s25sal'],h=x.h&&{...x.h},ph={};if(h)PF.forEach(f=>{if(f in h){ph[f]=h[f];delete h[f]}});
+  return[['salesHist/'+k,{b:x.b,o:x.o,rows:JSON.stringify(x.rows.map(({sal,se,...r})=>r)),inv:JSON.stringify(x.inv||[]),h:h?JSON.stringify(h):''}],['salesPay/'+k,{rows:JSON.stringify(Object.fromEntries(x.rows.map(r=>[r.m,[r.sal??null,!!r.se]]))),h:h?JSON.stringify(ph):''}]]}
 // first time only: the owner loads the data file that was taken out of the old dashboard
 function importScreen(S,box){box.innerHTML='أول مرة: ارفع بيانات المبيعات<p>اختار ملف MA_Sales_Data.json من جهازك. البيانات بتتحفظ في قاعدة البيانات المقفولة بباسورد، ومش بتترفع على GitHub.</p><label class="ubtn" style="font-family:Cairo,sans-serif">اختار الملف<input type="file" id="impF" accept=".json" hidden></label><p id="impM" aria-live="polite"></p>';
   document.getElementById('impF').onchange=async e=>{const m=document.getElementById('impM'),f=e.target.files[0];if(!f)return;
     try{const d=JSON.parse(await f.text());if(d.v!=='ma-sales-1')throw 'ده مش ملف بيانات المبيعات';m.textContent='جاري الرفع…';
       // history goes last: until it is there, this screen stays open and the upload can be repeated
       for(const [k,t] of Object.entries(d.tgt))await S.set('salesTgt/'+k,JSON.stringify({t:JSON.stringify(t)}));
-      await S.batch(JSON.stringify(Object.entries(d.hist).map(([k,x])=>['salesHist/'+k,{b:x.b,o:x.o,rows:JSON.stringify(x.rows),inv:JSON.stringify(x.inv),h:x.h?JSON.stringify(x.h):''}])));
+      await S.batch(JSON.stringify(Object.entries(d.hist).flatMap(([k,x])=>splitPay(k,x))));
       m.textContent='اترفع. جاري الفتح…';location.reload()}
     catch(c){m.textContent=c==='permission-denied'?'مش مسموح: قواعد الحماية الجديدة لسه متنشرتش.':'محصلش: '+(c.message||c)}e.target.value=''}}
 </script>
