@@ -258,7 +258,7 @@ body.a-set:not(.x-setup) .pick,body.a-set:not(.x-setup) #status,body.a-sales #br
 </main>
 
 <div id="brPick" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:9">
-  <div class="card" style="width:min(420px,92vw);text-align:center"><h2>برجاء تحديد المخزن المراد عمل له طلبية</h2><div class="bar" id="brPickL" style="justify-content:center;gap:10px;margin-top:12px"></div></div>
+  <div class="card" style="width:min(420px,92vw);text-align:center"><h2>برجاء تحديد المخزن المراد عمل له طلبية</h2><div class="bar" id="brPickL" style="justify-content:center;gap:10px;margin-top:12px"></div><button class="btn sec" id="toSales" style="margin-top:16px" hidden>روح للمبيعات</button></div>
 </div>
 <div id="dlg" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:9">
   <div class="card" style="width:min(420px,92vw)"><h2>إضافة فرع</h2><label class="f">اسم الفرع<input id="dlgName" placeholder="مثلاً: صبري"></label>
@@ -312,17 +312,22 @@ FB.S={me:null,on:null,
     catch(e){if(e.code!=='auth/email-already-in-use')throw AR[e.code]||e.code||String(e);st='old';}finally{a2.delete().catch(()=>{});}
     return st;}};
 let SUB='users';
-function openApp(a,sub){const s=document.getElementById('sales'),c=document.body.classList;if(a==='set')SUB=sub||SUB;
+const hashOf=a=>'#'+(a==='set'?'set-'+SUB:a);
+function openApp(a,sub,back){const s=document.getElementById('sales'),c=document.body.classList;if(a==='set')SUB=sub||SUB;
   ['a-buy','a-sales','a-set','x-users','x-setup','x-data'].forEach(x=>c.remove(x));c.add('a-'+a);if(a==='set')c.add('x-'+SUB);
   const on=a==='sales'||a==='set'&&SUB==='data';FB.S.mode=a==='set'?'data':'sales';
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=12';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=13';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
+  // the browser's (and the phone's) Back button moves between the sections
+  if(!back){const h=hashOf(a),st={a,sub:SUB};if(!history.state||!history.state.a)history.replaceState(st,'',h);else if(hashOf(history.state.a)!==h||history.state.sub!==SUB&&a==='set')history.pushState(st,'',h);}
   try{localStorage.setItem('ma-app',a);}catch(e){}}
 FB.open=openApp;
+addEventListener('popstate',e=>{const s=e.state;if(!s||!s.a||!readyUid)return;const b=document.querySelector(`#sw [data-a=${s.a}]`);if(b&&!b.hidden&&!document.getElementById('sw').hidden)openApp(s.a,s.sub,1);});
+document.addEventListener('click',e=>{if(e.target.id==='toSales')openApp('sales');});
 document.addEventListener('click',e=>{const b=e.target.closest('#setNav [data-s]');if(b)openApp('set',b.dataset.s);});
 document.addEventListener('click',e=>{const b=e.target.closest('#sw [data-a]');if(b)openApp(b.dataset.a);});
 // ---- login screen ----
@@ -353,11 +358,11 @@ auth.onAuthStateChanged(async u=>{if(!u){if(readyUid){location.reload();return;}
   if(!ROLE&&!SA){lg.hidden=false;msg('المستخدم ده مش متضاف في البرنامج. كلّم الأدمن.');await auth.signOut();return;}
   lg.hidden=true;
   const who=document.getElementById('who');if(who){who.hidden=false;who.querySelector('span').textContent=(ACC?.name||SA?.name||ACC?.login||em)+(ROLE==='admin'?' · أدمن':'');}
-  const both=!!(ROLE&&FB.S.me);document.querySelector('#sw [data-a=set]').hidden=ROLE!=='admin';document.getElementById('sw').hidden=!both;document.getElementById('swOne').textContent=both?'':ROLE?'المشتريات':'المبيعات';
+  const both=!!(ROLE&&FB.S.me);FB.S.both=both;document.getElementById('toSales').hidden=!both;document.querySelector('#sw [data-a=set]').hidden=ROLE!=='admin';document.getElementById('sw').hidden=!both;document.getElementById('swOne').textContent=both?'':ROLE?'المشتريات':'المبيعات';
   if(!ROLE)document.body.classList.add('s-only');
   if(ROLE==='buyer'&&ACC?.dept&&ACC.dept!=='all'){try{localStorage.setItem('ord-dept',ACC.dept);}catch(e){}}
   let last='';try{last=localStorage.getItem('ma-app')||'';}catch(e){}
-  openApp(!FB.S.me?'buy':!ROLE||location.hash==='#sales'||last==='sales'?'sales':'buy');
+  openApp(!FB.S.me?'buy':!ROLE||location.hash==='#sales'||location.hash!=='#buy'&&last==='sales'?'sales':'buy');
   readyUid=u.uid;if(ROLE)readyRes();});// someone with sales only never starts the purchasing screens
 })();
 
