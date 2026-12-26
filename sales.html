@@ -577,7 +577,7 @@ const MSTART=DAYS.map((_,m)=>sum(DAYS.slice(0,m)));
 const idx=date=>MSTART[+date.slice(5,7)-1]+(+date.slice(8,10))-1;
 const dateOf=i=>{let m=0;while(m<11&&i>=MSTART[m+1])m++;return iso(m,i-MSTART[m]+1)};
 const shareOf=(p,i)=>KIND[i]==='r'?SHR[p.k]:SHN[p.k];
-const tgt=(p,i)=>({t:p.dt[i],d:p.dd[i],i:p.dt[i]-p.dd[i],s:shareOf(p,i).map(x=>x*p.dt[i])});
+const tgt=(p,i)=>({t:p.dt[i],d:p.dd[i],i:p.dt[i]-p.dd[i],s:shareOf(p,i).map((x,s)=>x*p.dt[i]+(p.mv&&KIND[i]!=='r'?p.mv[s]:0))});// mv = fixed pounds a day moved between shifts, outside Ramadan
 /* one day for one unit: per-shift totals, call center part and in-store part */
 function dayData(p,date){
   const z=[0,0,0];
@@ -816,14 +816,14 @@ function shiftCard(p,P){
   const qtr=P.mode==='quarter',yes=(a,k)=>`<span class="pc g">${f0(a/3*k)}</span>`,wait=c.left?(c.n?'لسه':no):'لأ';
   const inc=(T,a,man)=>!qtr?'':`<td class="n" ${L}>${man?f0(T*.9/3*INC.man):no}</td><td class="n">${f0(T/3*(man?INC.man:INC.shift))}</td><td class="n">${a>=T*(man?.9:1)?yes(a,man?INC.man:INC.shift):wait}</td>`;
   const row=(lab,T,a,ri,rd,Tr,cl)=>`<tr${cl?` class="${cl}"`:''}><td class="name">${lab}</td>${tg(T,Tr,a,1)}${tg(T,Tr,a,.9)}<td class="n" ${L}>${c.n?colN(a,Tr,f0(a)):no}</td>${cc?'':`<td class="n">${c.n?f0(ri):no}</td><td class="n">${c.n?f0(rd):no}</td>`}${inc(T,a,!!cl)}</tr>`;
-  let rows=[0,1,2].map(s=>row(`${SNAME[s]} <span class="mut">${fp(sh[s])}</span>`,c.Ts[s],c.r.t[s],c.r.i[s],c.r.d[s],c.Trs[s])).join('');
+  let rows=[0,1,2].map(s=>row(`${SNAME[s]} <span class="mut">${fp(c.Ts[s]/c.T)}</span>`,c.Ts[s],c.r.t[s],c.r.i[s],c.r.d[s],c.Trs[s])).join('');
   rows+=row(qtr?'الإجمالي (المدير)':'الإجمالي',c.T,c.A,c.ai,c.ad,c.Tr,'tot');
   const gh=(n,k)=>`<th colspan="${k}" style="text-align:center;border-inline-start:1px solid rgba(255,255,255,.18)">${n}</th>`,sub=n=>`<th class="n" ${L}>التارجت</th>${day?'':'<th class="n">في اليوم</th>'}<th class="n">${n}</th>`;
   return `<div class="tt">تارجت كل شيفت (${esc(c.label)})</div>
   <div class="scroll"><table id="shT"><thead><tr><th class="name" rowspan="2">الشيفت</th>${gh('تارجت 100%',day?2:3)}${gh('تارجت 90%',day?2:3)}${gh('المحقق',cc?1:3)}${qtr?gh('الإنسنتيف في الربع',3):''}</tr><tr>${sub('التحقيق')}${sub('تحقيق الـ90%')}<th class="n" ${L}>الإجمالي</th>${cc?'':'<th class="n">ريون</th><th class="n">كول سنتر</th>'}${qtr?`<th class="n" ${L}>لو حقق 90%</th><th class="n">لو حقق 100%</th><th class="n">المستحق فعلاً</th>`:''}</tr></thead><tbody>${rows}</tbody></table></div>
   ${qtr?'<p class="note"><b>الإنسنتيف:</b> كل شيفت 1% من متوسط بيعه الشهري في الربع لو وصل 100% من تارجته هو. المدير (سطر الإجمالي) 0.5% من متوسط بيع الصيدلية الشهري من 90%. المستحق بيظهر أول ما بيع الربع يوصل للتارجت المطلوب.</p>':''}
   <p class="note">تحقيق الـ90% = المحقق ÷ تارجت الـ90%: أخضر من 100% يعني الشيفت وصل للـ90%، وأحمر يعني لسه.${day?'':' التحقيق محسوب على الأيام المتسجلة بس.'}</p>
-  <p class="note">نصيب كل شيفت من بيع يناير–يونيو 2026. في رمضان (8 فبراير–8 مارس) النسب بتتغير: ${[0,1,2].map(s=>`${SNAME[s]} ${fp(shr[s])}`).join('، ')}.${c.ram?' الفترة دي فيها أيام رمضان، والتارجت محسوب بنسب رمضان في أيامها.':''}</p>`;
+  <p class="note">نصيب كل شيفت من بيع ${p.shb||'يناير وأبريل ومايو ويونيو 2026'}${p.mv?`، وبعدها كل يوم عادي: ${[0,1,2].filter(s=>p.mv[s]).map(s=>`${SNAME[s]} ${p.mv[s]>0?'زاد':'نقص'} ${f0(Math.abs(p.mv[s]))}`).join('، ')}`:''}. في رمضان (8 فبراير–8 مارس) النسب بتتغير: ${[0,1,2].map(s=>`${SNAME[s]} ${fp(shr[s])}`).join('، ')}.${c.ram?' الفترة دي فيها أيام رمضان، والتارجت محسوب بنسب رمضان في أيامها.':''}</p>`;
 }
 function quarterInc(p){
   const r=Q.map((q,i)=>{const t=sum(q.map(m=>p.t[m]));const a=q.map(m=>monthAct(p,m));const A=sum(a.map(x=>x.a)),n=sum(a.map(x=>x.n)),full=n===sum(q.map(m=>DAYS[m]));const x=A/t;const avg=A/3;
