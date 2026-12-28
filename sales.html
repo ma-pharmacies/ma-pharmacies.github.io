@@ -676,7 +676,7 @@ function frame(){root.querySelector('.crumb').textContent=K==='cc'?'إدارة �
 root.addEventListener('pointerdown',e=>{selAt=e.target.closest('#plan select')?Date.now():0});
 root.addEventListener('focusout',()=>setTimeout(()=>{if(late&&!busy())draw()},50));
 root.addEventListener('change',e=>{const el=e.target;selAt=0;
-  if(el.id==='k'){K=el.value;TX.no='';$('team').innerHTML='';$('form').innerHTML='';frame();['pm','fm','sm'].forEach(i=>delete TX[i]);FX=null;sub();draw()}
+  if(el.id==='k'){K=el.value;MA.onAdm&&MA.onAdm(K);TX.no='';$('team').innerHTML='';$('form').innerHTML='';frame();['pm','fm','sm'].forEach(i=>delete TX[i]);FX=null;sub();draw()}
   else if(el.id==='mo'){delete TX.pm;M=+el.value;const L=weeksOf(M);if(!L.includes(W))W=L[0];FX=null;$('form').innerHTML='';draw()}
   else if(el.id==='fv')$('fgw').hidden=el.value!=='g';
   else if(el.dataset.no){const id=el.dataset.no,n=num(el.value),k=K,p=STAFF[id],o=active().find(q=>q.no===n&&q.id!==id)||(CODES&&CODES[n]&&CODES[n].id!==id?CODES[n]:null),was=p.no;if(n===was)return;if(!(Number.isInteger(n)&&n>0)||o){el.value=was||'';return say('sm',o?`الكود ده مستخدم${o.n?' مع '+o.n:''}${o.k&&o.k!==K?' في '+PHN[o.k]:''}`:'الكود مش صحيح',1)}
@@ -723,7 +723,7 @@ function book(plan){const X=window.XLSX,wb=X.utils.book_new(),n=PH.find(p=>p[0]=
   add([['التاريخ','الموظف','الساعات','السبب','سجّلها'],...B.map(r=>[r.date,N(r),r.v,r.why,r.bn])],'الساعات الزيادة',[12,26,10,40,18]);X.writeFile(wb,`خصومات وساعات ${n} ${MON[M]} 2027.xlsx`)}
 let seen='';setInterval(()=>{const j=JSON.stringify(MA.live.days[K]||{});if(CAN&&seen!==j&&host.isConnected&&root.activeElement==null){seen=j;$('hr').innerHTML=shortBox()+hrBox()}},5000);// a shortage typed by the accountant appears without reopening the page
 setInterval(()=>{if(lastOpen!==null&&lastOpen!==isOpen(W)&&host.isConnected){selAt=0;root.activeElement?.blur?.();draw()}},20000);
-return{open(k){if(k&&k!==K&&PH.some(p=>p[0]===k)){K=k;FX=null;subs.forEach(f=>f&&f());subs=[]}frame();if(!subs.length)sub();draw()}};
+return{at:()=>K,open(k){if(k&&k!==K&&PH.some(p=>p[0]===k)){K=k;FX=null;subs.forEach(f=>f&&f());subs=[]}frame();if(!subs.length)sub();draw()}};
 };
 </script>
 <script>
@@ -1483,6 +1483,8 @@ function deltaTxt(a,b,f){if(a==null||b==null)return'—';if(f==='pct')return((a-
 /* ---------- target 2027 ---------- */
 // branch in the sales data -> pharmacy in the target dashboard
 const TG={SABRY:'sabry',NOHA:'noha',ZAYED:'zayed',NAZMY:'nazmy',MOKHLES:'mokhles',CALLCENTER:'cc'};
+// the bar follows the branch shown on the administration page
+function syncAdm(k){const b=Object.keys(TG).find(x=>TG[x]===k);if(b&&!(F.br.size===1&&F.br.has(b))){F.br=new Set([b]);buildFilters();}}
 function openTarget(b){F.br=b?new Set([b]):new Set();buildFilters();document.querySelector('#tabs [data-t=tgt]').click();}
 const ENTRY={acc:'acc',ccin:'ccin'},FULL6=MA.D.length===6;
 function renderSide(){const b=F.br.size===1?[...F.br][0]:null;document.getElementById('hint').textContent='';document.getElementById('tgNone').hidden=true;document.getElementById('tgSlot').hidden=false;
@@ -1503,8 +1505,8 @@ const TARGET={
 function buildFilters(){
   const fb=document.getElementById('fBranch');
   fb.innerHTML=`<button class="chip all ${F.br.size?'':'on'}" data-b="">All branches</button>`+BR.map(b=>`<span class="${TG[b]?'chipw':''}"><button class="chip ${F.br.has(b)?'on':''}" data-b="${b}" aria-pressed="${F.br.has(b)}"><i style="background:${COLOR[b]}"></i>${nice(b)}</button>${TG[b]?`<button class="tgi" data-tg="${b}" title="Target 2027 · ${nice(b)}" aria-label="Target 2027 · ${nice(b)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg></button>`:''}</span>`).join('');
-  fb.querySelectorAll('.tgi').forEach(x=>x.onclick=()=>openTarget(x.dataset.tg));
-  fb.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const b=c.dataset.b;if(!b)F.br.clear();else if(F.tab==='tgt')F.br=new Set([b]);else{F.br.has(b)?F.br.delete(b):F.br.add(b);if(F.br.size===BR.length)F.br.clear();}buildFilters();render();});
+  fb.querySelectorAll('.tgi').forEach(x=>x.onclick=()=>{const b=x.dataset.tg;if(F.tab==='tgt'&&F.br.size===1&&F.br.has(b))document.querySelector('#tabs [data-t=ov]').click();else openTarget(b)});
+  fb.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const b=c.dataset.b;if(!b)F.br.clear();else if(F.tab==='tgt'||F.tab==='adm')F.br=new Set([b]);else{F.br.has(b)?F.br.delete(b):F.br.add(b);if(F.br.size===BR.length)F.br.clear();}buildFilters();render();});
   if(ONLY)fb.querySelectorAll('.chip').forEach(c=>{if(!c.dataset.b)c.hidden=true;else c.classList.add('on')});
   const ys=document.getElementById('fYear');
   if(F.year==null||!YEARS.includes(F.year))F.year=lastDataYear();
@@ -2194,8 +2196,8 @@ document.getElementById('sFile').onchange=async e=>{const f=e.target.files[0],ms
     INV.sort((a,b)=>a.m<b.m?-1:a.m>b.m?1:BR.indexOf(a.b)-BR.indexOf(b.b));persist();renderStockEntry();msg.className='msg ok';msg.textContent=`Loaded stock for ${n} branch-month${n===1?'':'s'} from ${f.name}.`;}
   catch(err){msg.className='msg err';msg.textContent='Could not read '+f.name+': '+err.message;}e.target.value='';};
 /* ---------- render ---------- */
-function render(){hideTip();document.querySelector('.filters').hidden=!!ENTRY[F.tab]||F.tab==='adm';renderBanner();document.querySelector('.filters').classList.toggle('tg',F.tab==='tgt');document.querySelectorAll('.tgi').forEach(x=>x.classList.toggle('on',F.tab==='tgt'&&F.br.size===1&&F.br.has(x.dataset.tg)));
-  if(F.tab==='ov')renderOverview();else if(F.tab==='cmp')renderCompare();else if(F.tab==='gr')renderGrowth();else if(F.tab==='sh')renderShifts();else if(F.tab==='sal')renderSalaries();else if(F.tab==='inv')renderInventory();else if(F.tab==='tgt')renderTarget();else if(ENTRY[F.tab])renderSide();else if(F.tab==='adm'){document.getElementById('hint').textContent='';ADMIN.open(F.br.size===1?TG[[...F.br][0]]:null);}else renderData();}
+function render(){hideTip();document.querySelector('.filters').hidden=!!ENTRY[F.tab];renderBanner();document.querySelector('.filters').classList.toggle('tg',F.tab==='tgt'||F.tab==='adm');document.querySelectorAll('.tgi').forEach(x=>{const on=F.tab==='tgt'&&F.br.size===1&&F.br.has(x.dataset.tg);x.classList.toggle('on',on);x.title=on?'Back to Overview':'Target 2027 · '+nice(x.dataset.tg);x.setAttribute('aria-label',x.title)});
+  if(F.tab==='ov')renderOverview();else if(F.tab==='cmp')renderCompare();else if(F.tab==='gr')renderGrowth();else if(F.tab==='sh')renderShifts();else if(F.tab==='sal')renderSalaries();else if(F.tab==='inv')renderInventory();else if(F.tab==='tgt')renderTarget();else if(ENTRY[F.tab])renderSide();else if(F.tab==='adm'){document.getElementById('hint').textContent='';ADMIN.open(F.br.size===1?TG[[...F.br][0]]:null);syncAdm(ADMIN.at());}else renderData();}
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(F.tab!=='data'&&F.tab!=='adm'&&!ENTRY[F.tab])render();},150);});
 BR.forEach((b,i)=>SAVED.set(b,histDoc(b,i)+payDoc(b)));
 // everyone gets only the tabs that match what the server lets them read
@@ -2204,6 +2206,7 @@ off.forEach(t=>document.querySelector(`#tabs [data-t=${t}]`).hidden=true);
 if(!PAY)['kP','kR'].forEach(x=>document.getElementById(x).closest('.t').hidden=true);
 {const h=document.createElement('div');h.id='tgHost';document.getElementById('tgSlot').appendChild(h);TargetApp(h,TARGET,MA);}
 if(ME.role==='ccm')document.querySelector('#tabs [data-t=adm]').textContent='إدارة الكول سنتر';
+MA.onAdm=syncAdm;
 const ADMIN=off.includes('adm')?null:AdmApp(document.getElementById('sc-adm').appendChild(document.createElement('div')),MA);
 document.body.classList.remove('locked');buildFilters();
 // like purchasing: with more than one branch, ask which one before showing anything
