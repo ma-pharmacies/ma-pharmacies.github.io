@@ -523,6 +523,8 @@ details.yd{margin-top:8px}details.yd summary{cursor:pointer;color:var(--tm);font
 tfoot td{font-weight:700;border-bottom:0}tfoot td.zero{color:#ff9c9c}
 .lk{border:0;background:none;color:#8fd3ff;font:600 13.5px Cairo,sans-serif;cursor:pointer;text-decoration:underline;padding:8px 6px}
 .seg small{display:block;font-weight:400;font-size:11.5px;line-height:1.2}#plan .seg button{height:52px;line-height:1.3}.seg{margin-bottom:8px}
+#tgroot .dy{display:flex;gap:2px;justify-content:center;border-radius:10px;padding:2px;width:112px;margin:0 auto}.dy .ps{appearance:none;-webkit-appearance:none;width:52px;min-width:0;flex:1;height:36px;border:0;border-radius:8px;background:rgba(0,0,0,.18);padding:0 2px;font-size:12.5px;text-align:center;text-align-last:center;cursor:pointer}.pl td{padding:4px 2px}.pl th{padding:8px 3px}.pl td.name{white-space:normal;min-width:110px;max-width:160px}
+.no{display:inline-block;min-width:24px;text-align:center;border-radius:6px;background:rgba(255,255,255,.14);padding:0 5px;font-size:12.5px}td input.nn{width:64px;text-align:center}
 td input.tm{width:128px;font-size:15px;color-scheme:dark}
 .wr{white-space:normal;min-width:150px}[hidden]{display:none!important}
 </style><div id="tgroot" lang="ar" dir="rtl"><section class="screen"><div class="crumb">إدارة الصيدلية</div><div class="sub">بلان الأسبوع، والخصومات، والساعات الزيادة.</div>
@@ -537,9 +539,11 @@ root.appendChild(document.getElementById('adm-tpl').content.cloneNode(true));
 const $=x=>root.getElementById(x),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const f0=n=>(Math.round(n*100)/100).toLocaleString('en-US'),pad=n=>String(n).padStart(2,'0');
 const MON=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],DOW=['السبت','الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة'];
-const PH=[['sabry','صبري'],['noha','نهى حمدان'],['zayed','زايد'],['nazmy','نظمي'],['mokhles','مخلص']].filter(([k])=>MA.D.some(p=>p.k===k));
-const JOB=['صيدلي','مساعد صيدلي','كاشير','دليفري','مدير الفرع','عامل نظافة'];
-const V=[['','—'],['m','صباحي'],['e','إيفنينج'],['n','نايت'],['me','صباحي + إيفنينج'],['en','إيفنينج + نايت'],['off','راحة'],['lv','إجازة']],VN=Object.fromEntries(V);
+const PH=[['sabry','صبري'],['noha','نهى حمدان'],['zayed','زايد'],['nazmy','نظمي'],['mokhles','مخلص'],['cc','الكول سنتر']].filter(([k])=>MA.D.some(p=>p.k===k));
+const JOBS=()=>K==='cc'?['موظف كول سنتر','مشرف كول سنتر','مدير الكول سنتر']:JOB,JOB=['صيدلي','مساعد صيدلي','كاشير','دليفري','مدير الفرع','عامل نظافة'];
+const OLD={m:'08:00-16:00',e:'16:00-00:00',n:'00:00-08:00',me:'08:00-00:00',en:'16:00-08:00'},VN={off:'راحة',lv:'إجازة'};
+const mn=t=>+t.slice(0,2)*60+ +t.slice(3),isH=v=>/^\d\d:\d\d-\d\d:\d\d$/.test(v),len=v=>isH(v)?((mn(v.slice(6))-mn(v.slice(0,5))+1440)%1440)/60:0;
+const HALF=Array.from({length:48},(_,i)=>pad(i>>1)+(i%2?':30':':00'));
 const AMT=[['0.25','ربع يوم'],['0.5','نص يوم'],['1','يوم'],['1.5','يوم ونص'],['2','يومين'],['3','3 أيام'],['g','مبلغ بالجنيه']];
 const WHY={d:['تأخير','غياب من غير إذن','عجز كاشير','مخالفة تعليمات','خطأ في الصرف','معاملة عميل'],o:['تغطية زميل غايب','ضغط شغل','جرد']};
 const SH=['الصباحي','الإيفنينج','النايت'],SN=['صباحي','إيفنينج','نايت'];
@@ -558,21 +562,37 @@ const me=()=>String(parent.FB.USER.email()||'').toLowerCase(),stamp=()=>({by:me(
 const staff=()=>Object.entries(STAFF).map(([id,p])=>({id,...p})).sort((a,b)=>(a.o||0)-(b.o||0)),active=()=>staff().filter(p=>!p.x);
 const nm=(id,r)=>esc((STAFF[id]||{}).n||r&&r.n||'موظف اتشال');
 const tm=t=>{const[h,m]=t.split(':');return`${+h%12||12}${m==='00'?'':':'+m} ${+h<12?'ص':'م'}`},hrs=p=>p.f&&p.t?`${tm(p.f)} – ${tm(p.t)}`:'';// the employee's own hours
-const cell=(w,e,d)=>((PLAN[w]||{}).c||{})[e]?.[d]||'',on=(v,s)=>v==='men'[s]||v.length===2&&v!=='lv'&&v.includes('men'[s]);
+const cell=(w,e,d)=>{const v=((PLAN[w]||{}).c||{})[e]?.[d]||'';return OLD[v]||v};
+// does this day cover shift s (0 = 8-16, 1 = 16-24, 2 = 0-8)? at least four hours of it, or half of a short day
+const on=(v,s)=>{if(!isH(v))return false;const a=mn(v.slice(0,5)),b=a+len(v)*60,o=[480,960,0][s];return[0,1440].reduce((t,k)=>t+Math.max(0,Math.min(b,o+480+k)-Math.max(a,o+k)),0)>=Math.min(240,(b-a)/2)};
+const vt=v=>isH(v)?`${tm(v.slice(0,5))} – ${tm(v.slice(6))}`:VN[v]||'—',vc=v=>isH(v)?['v-m','v-e','v-n'][+v.slice(0,2)>=16?1:+v.slice(0,2)<6?2:0]:'v-'+(v||'z');
+const wk=e=>{const L=DOW.map((_,i)=>len(cell(W,e,i))).filter(Boolean),t=L.reduce((a,b)=>a+b,0);return{d:L.length,t,a:L.length?t/L.length:0}},hh=n=>n?f0(n):'—';
 const TX={},say=(id,t,bad)=>{TX[id]=[t||'',bad];const n=$(id);if(n){n.textContent=t||'';n.style.color=bad?'#FF9A8C':'#7fe3ab'}};
+const nextNo=()=>staff().reduce((m,p)=>Math.max(m,p.no||0),0)+1;
+// people added before numbers existed get the next free ones, once
+function numberAll(k){if(!CAN)return;let n=nextNo();active().filter(p=>!p.no).forEach(p=>{STAFF[p.id].no=n;S.merge(`salesStaff/${k}/p/${p.id}`,JSON.stringify({no:n++})).catch(()=>{})})}
 function sub(){subs.forEach(f=>f&&f());subs=[];STAFF={};PLAN={};HR={};const k=K,w=(c,f)=>subs.push(S.watchAll(c,j=>{if(k===K){f(JSON.parse(j));draw()}},c=>{if(k===K)$('ld').textContent=c==='permission-denied'?'الشاشة دي لسه محتاجة نشر قواعد الحماية، أو مش من صلاحياتك.':'مش قادر أحمّل: '+c}));
-  w(`salesStaff/${k}/p`,x=>STAFF=x);w(`salesPlan/${k}/w`,x=>PLAN=x);if(CAN)w(`salesHr/${k}/i`,x=>HR=x)}
+  w(`salesStaff/${k}/p`,x=>{STAFF=x;numberAll(k)});w(`salesPlan/${k}/w`,x=>PLAN=x);if(CAN)w(`salesHr/${k}/i`,x=>HR=x)}
 /* ---------- drawing ---------- */
+const inPlan=()=>Object.keys((PLAN[W]||{}).c||{}).filter(e=>Object.values(PLAN[W].c[e]).some(Boolean));
+const rowsOf=had=>[...staff().filter(p=>had.includes(p.id)),...had.filter(e=>!STAFF[e]).map(id=>({id,n:'موظف اتشال',x:true}))].sort((a,b)=>(a.no||1e9)-(b.no||1e9));
+const day=(p,i,v)=>{const h=isH(v),f=h?v.slice(0,5):'',t=h?v.slice(6):'',O=(x,L)=>[...new Set(x?[...L,x]:L)].sort().map(z=>`<option value="${z}"${z===x?' selected':''}>${tm(z)}</option>`).join('');
+  return`<td><div class="dy ${vc(v)}"><select class="ps" data-e="${esc(p.id)}" data-d="${i}" data-io="f" aria-label="${esc(p.n)} ${DOW[i]} الدخول"><option value="">—</option><option value="off"${v==='off'?' selected':''}>راحة</option><option value="lv"${v==='lv'?' selected':''}>إجازة</option>${O(f,HALF)}</select><select class="ps" data-e="${esc(p.id)}" data-d="${i}" data-io="t" aria-label="${esc(p.n)} ${DOW[i]} الخروج"${h?'':' hidden'}>${O(t,HALF)}</select></div></td>`};
+const sumTd=e=>{const w=wk(e);return`<td>${w.d||'—'}</td><td><b>${hh(w.t)}</b></td><td>${hh(w.a)}</td>`};
+const foot=L=>{const A=L.map(p=>wk(p.id)).filter(w=>w.d),t=A.reduce((a,w)=>a+w.t,0),d=A.reduce((a,w)=>a+w.d,0),n=A.length;
+  return cov(L)+`<tr class="tot"><td class="name">الساعات في اليوم</td>${DOW.map((_,i)=>`<td>${hh(L.reduce((a,p)=>a+len(cell(W,p.id,i)),0))}</td>`).join('')}<td>${d||'—'}</td><td>${hh(t)}</td><td>${hh(d?t/d:0)}</td></tr><tr><td class="name">متوسط الموظف في الأسبوع</td><td colspan="7"></td><td>${n?f0(Math.round(d/n*10)/10):'—'}</td><td>${n?f0(Math.round(t/n*10)/10):'—'}</td><td>${hh(d?t/d:0)}</td></tr>`};
 function planBox(){
-  const o=isOpen(W),ed=CAN&&(ADM||o),had=Object.keys((PLAN[W]||{}).c||{}).filter(e=>Object.values(PLAN[W].c[e]).some(Boolean));
-  const L=staff().filter(p=>!p.x||had.includes(p.id)),wl=weeksOf(M),x=PLAN[W]||{};
+  const o=isOpen(W),ed=CAN&&(ADM||o),had=inPlan();
+  const L=rowsOf(had),left=active().filter(p=>!had.includes(p.id)),wl=weeksOf(M),x=PLAN[W]||{};
   const st=inTime(W)?`<b style="color:#7fe3ab">مفتوح</b> لحد السبت ${dm(wd(W))} الساعة 8 الصبح`:x.open?`<b style="color:#7fe3ab">مفتوح استثناء من الأدمن</b>`:Date.now()<opensAt(W)?`<b style="color:#FFD56B">لسه ما اتفتحش</b>. هيتفتح من أول يوم الخميس ${dm(wd(W)-2*DAY)}`:`<b style="color:#FF9A8C">مقفول</b> من السبت ${dm(wd(W))} الساعة 8 الصبح`;
   const head=`<div class="tt">بلان الأسبوع</div><div class="seg" role="group" aria-label="الأسبوع">${wl.map((w,i)=>`<button data-w="${w}" class="${w===W?'on':''}">الأسبوع ${i+1}<small>${dm(wd(w))} – ${dm(wd(w)+6*DAY)}</small></button>`).join('')}</div>
    <p class="note" style="margin-bottom:10px">${st}${ADM&&!inTime(W)?` <button class="lk" data-open>${x.open?'اقفله على المدير':'افتحه للمدير'}</button>`:''}${ADM&&!o?' · أنت كأدمن تقدر تعدّل عادي.':''}</p>`;
-  if(!L.length)return head+`<p class="note">${CAN?'ابدأ بإضافة موظفين الفرع من آخر الصفحة، وبعدها الجدول هيظهر هنا.':'لسه مفيش بلان.'}</p>`;
+  if(!active().length&&!L.length)return head+`<p class="note">${CAN?'ابدأ بإضافة الموظفين من آخر الصفحة، وكل واحد هياخد رقم تكتبه هنا.':'لسه مفيش بلان.'}</p>`;
   const prev=wid(wd(W)-7*DAY),canCopy=ed&&!had.length&&Object.values((PLAN[prev]||{}).c||{}).some(r=>Object.values(r).some(Boolean));
-  return head+`<div class="scroll"><table class="pl"><thead><tr><th class="name">الموظف</th>${DOW.map((d,i)=>`<th>${d}<br><span class="mut">${dm(wd(W)+i*DAY)}</span></th>`).join('')}</tr></thead><tbody>${L.map(p=>`<tr><td class="name">${esc(p.n)}<br><span class="mut">${esc(p.j||'')}${hrs(p)?'<br>'+hrs(p):''}</span></td>${DOW.map((d,i)=>{const v=cell(W,p.id,i);return ed?`<td><select class="ps v-${v||'z'}" data-e="${esc(p.id)}" data-d="${i}" aria-label="${esc(p.n)} ${d}">${V.map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${b}</option>`).join('')}</select></td>`:`<td><span class="pv v-${v||'z'}">${VN[v]||'—'}</span></td>`}).join('')}</tr>`).join('')}</tbody><tfoot id="cov">${cov(L)}</tfoot></table></div>
-   <div class="ctl" style="margin:12px 0 0">${canCopy?'<button class="btn" data-copy>انسخ الأسبوع اللي فات</button>':''}<button class="btn" data-xp>تصدير الأسبوع Excel</button><span class="tn" ${said('pm')}</span></div>${x.bn?`<p class="note">آخر تعديل: ${esc(x.bn)}، ${new Date(x.at).toLocaleString('ar-EG-u-nu-latn',{day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})}</p>`:''}`;
+  const add=ed?`<div class="ctl" style="margin:0 0 10px"><label>رقم الموظف<input id="an" inputmode="numeric" autocomplete="off" style="width:110px"></label><button class="btn" data-an>ضيف للبلان</button>${left.length?`<button class="btn" data-all>ضيف كل الموظفين (${left.length})</button>`:''}${canCopy?'<button class="btn" data-copy>انسخ الأسبوع اللي فات</button>':''}<span class="tn" id="ap" role="status"></span></div>`:'';
+  if(!L.length)return head+add+`<p class="note">${ed?'اكتب رقم الموظف، واسمه ومواعيده هيتكتبوا لوحدهم.':'لسه مفيش بلان للأسبوع ده.'} <span ${said('pm')}</span></p>`;
+  return head+add+`<div class="scroll"><table class="pl"><thead><tr><th class="name">الموظف</th>${DOW.map((d,i)=>`<th>${d}<br><span class="mut">${dm(wd(W)+i*DAY)}</span></th>`).join('')}<th>أيام<br>الشغل</th><th>ساعات<br>الأسبوع</th><th>متوسط<br>اليوم</th>${ed?'<th></th>':''}</tr></thead><tbody>${L.map(p=>`<tr><td class="name"><b class="no">${p.no||'–'}</b> ${esc(p.n)}<br><span class="mut">${esc(p.j||'')}</span></td>${DOW.map((d,i)=>{const v=cell(W,p.id,i);return ed?day(p,i,v):`<td><span class="pv ${vc(v)}">${vt(v)}</span></td>`}).join('')}${sumTd(p.id).replace('<td>',`<td data-sum="${esc(p.id)}">`)}${ed?`<td><button class="lk" data-out="${esc(p.id)}">شيل</button></td>`:''}</tr>`).join('')}</tbody><tfoot id="cov">${foot(L)}</tfoot></table></div>
+   <div class="ctl" style="margin:12px 0 0"><button class="btn" data-xp>تصدير الأسبوع Excel</button><span class="tn" ${said('pm')}</span></div>${x.bn?`<p class="note">آخر تعديل: ${esc(x.bn)}، ${new Date(x.at).toLocaleString('ar-EG-u-nu-latn',{day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})}</p>`:''}`;
 }
 const cov=L=>SH.map((n,s)=>`<tr><td class="name mut">${n}</td>${DOW.map((_,i)=>{const c=L.filter(p=>on(cell(W,p.id,i),s)).length;return`<td class="${c?'':'zero'}">${c||'فاضي'}</td>`}).join('')}</tr>`).join('');
 // a message stays on the screen when its box is drawn again
@@ -603,33 +623,47 @@ function formBox(){
   <label style="flex:1 1 220px">السبب<input id="fw" list="why" maxlength="120" style="width:100%" value="${FX?`عجز كاشير، شيفت ${SN[FX.s]}`:''}"><datalist id="why">${WHY[t].map(x=>`<option value="${x}">`).join('')}</datalist></label>
   <button class="btn" data-add>سجّل</button></div><p class="note" ${said('fm')}</p>`;
 }
-const staffBox=()=>`<div class="tt">موظفين الفرع</div>${active().length?`<div class="scroll"><table><thead><tr><th class="name">الاسم</th><th>الوظيفة</th><th>من</th><th>إلى</th><th></th></tr></thead><tbody>${active().map(p=>`<tr><td class="name">${esc(p.n)}</td><td class="mut">${esc(p.j||'')}</td>${['f','t'].map(k=>`<td><input type="time" class="tm" data-st="${esc(p.id)}" data-k="${k}" aria-label="${esc(p.n)} ${k==='f'?'بداية':'نهاية'} الشيفت" value="${esc(p[k]||'')}"></td>`).join('')}<td><button class="lk" data-sx="${esc(p.id)}">شيل من الفرع</button></td></tr>`).join('')}</tbody></table></div>`:''}
-  <div class="ctl" style="margin:12px 0 0"><label>اسم الموظف<input id="sn" maxlength="60"></label><label>الوظيفة<select id="sj">${JOB.map(j=>`<option>${j}</option>`).join('')}</select></label><label>الشيفت من<input type="time" id="sf"></label><label>إلى<input type="time" id="st"></label><button class="btn" data-sadd>أضف</button></div><p class="note" ${said('sm','اللي يتشال من الفرع مش بيظهر في البلان الجديد، وخصوماته وبلانه القديم بيفضلوا.')}</p>`;
-const busy=()=>root.activeElement?.matches?.('#plan select')||Date.now()-selAt<15000;
-function draw(){
-  $('ld').textContent='';if(busy())late=true;else{late=false;$('plan').innerHTML=planBox()}
+const staffBox=()=>`<div class="tt">${K==='cc'?'موظفين الكول سنتر':'موظفين الفرع'}</div>${active().length?`<div class="scroll"><table><thead><tr><th>الرقم</th><th class="name">الاسم</th><th>الوظيفة</th><th>من</th><th>إلى</th><th></th></tr></thead><tbody>${active().sort((a,b)=>(a.no||1e9)-(b.no||1e9)).map(p=>`<tr><td><input class="nn" inputmode="numeric" data-no="${esc(p.id)}" aria-label="رقم ${esc(p.n)}" value="${p.no||''}"></td><td class="name">${esc(p.n)}</td><td class="mut">${esc(p.j||'')}</td>${['f','t'].map(k=>`<td><input type="time" class="tm" data-st="${esc(p.id)}" data-k="${k}" aria-label="${esc(p.n)} ${k==='f'?'بداية':'نهاية'} الشيفت" value="${esc(p[k]||'')}"></td>`).join('')}<td><button class="lk" data-sx="${esc(p.id)}">شيل من الفرع</button></td></tr>`).join('')}</tbody></table></div>`:''}
+  <div class="ctl" style="margin:12px 0 0"><label>الرقم<input id="sx" inputmode="numeric" style="width:80px" value="${nextNo()}"></label><label>اسم الموظف<input id="sn" maxlength="60"></label><label>الوظيفة<select id="sj">${JOBS().map(j=>`<option>${j}</option>`).join('')}</select></label><label>الشيفت من<input type="time" id="sf"></label><label>إلى<input type="time" id="st"></label><button class="btn" data-sadd>أضف</button></div><p class="note" ${said('sm','الرقم بيتحط لوحده وتقدر تغيّره. اكتبه في البلان واسم الموظف ومواعيده هيظهروا. اللي يتشال مش بيظهر في البلان الجديد، وخصوماته وبلانه القديم بيفضلوا.')}</p>`;
+const hm=m=>pad((m/60|0)%24)+':'+pad(m%60),setDay=(p,d,v)=>{const x=PLAN[W]=PLAN[W]||{},c=x.c=x.c||{};(c[p]=c[p]||{})[d]=v};
+function refreshSums(p){const c=root.querySelector(`[data-sum="${p}"]`),w=wk(p);if(c){c.textContent=w.d||'—';c.nextElementSibling.innerHTML=`<b>${hh(w.t)}</b>`;c.nextElementSibling.nextElementSibling.textContent=hh(w.a)}$('cov').innerHTML=foot(rowsOf(inPlan()))}
+// people go into the week with their own hours on all seven days; the manager then changes what differs
+function putIn(L){const no=L.filter(p=>!(p.f&&p.t));L=L.filter(p=>p.f&&p.t);if(!L.length){say('pm',no.length?`${no.map(p=>p.n).join('، ')}: مفيش مواعيد. اكتبها في جدول الموظفين تحت الأول`:'',1);draw(true);return}
+  const c=Object.fromEntries(L.map(p=>[p.id,Object.fromEntries(DOW.map((_,i)=>[i,p.f+'-'+p.t]))])),k=K,w=W;L.forEach(p=>DOW.forEach((_,i)=>setDay(p.id,i,p.f+'-'+p.t)));say('pm','جاري الحفظ…');draw(true);
+  S.merge(`salesPlan/${k}/w/${w}`,JSON.stringify({c,...stamp()})).then(()=>say('pm',`اتضاف ${L.map(p=>p.n).join('، ')} ✓`+(no.length?`. من غير مواعيد: ${no.map(p=>p.n).join('، ')}`:'')),z=>{L.forEach(p=>{if(PLAN[w]?.c)delete PLAN[w].c[p.id]});say('pm',err(z),1);draw(true)})}
+const byNo=v=>{const n=num(v);return n>0?active().find(p=>p.no===n):null};
+const busy=()=>root.activeElement?.id==='an'&&!!root.activeElement.value||root.activeElement?.matches?.('#plan select')||Date.now()-selAt<15000;
+function draw(force){if(force)selAt=0;const an=root.activeElement?.id==='an';
+  $('ld').textContent='';if(!force&&busy())late=true;else{late=false;$('plan').innerHTML=planBox();if(an)$('an')?.focus()}
   if(CAN){const a=$('fe'),keep=a&&['fe','fd','fv','fg','fh','fw'].map(i=>[i,$(i)&&$(i).value]);if(!$('form').contains(root.activeElement)){$('form').innerHTML=formBox();if(keep&&!FX)keep.forEach(([i,v])=>{if($(i)&&v!=null&&(i!=='fd'||v.slice(5,7)===pad(M+1)))$(i).value=v});if($('fgw'))$('fgw').hidden=$('fv').value!=='g'}
     $('hr').innerHTML=shortBox()+hrBox();if(!$('team').contains(root.activeElement)||root.activeElement.tagName==='BUTTON')$('team').innerHTML=staffBox()}
   lastOpen=isOpen(W);
 }
-function frame(){$('ctl').innerHTML=`<label>الصيدلية<select id="k"${PH.length<2?' disabled':''}>${PH.map(([k,n])=>`<option value="${k}"${k===K?' selected':''}>${n}</option>`).join('')}</select></label><label>الشهر<select id="mo">${MON.map((n,i)=>`<option value="${i}"${i===M?' selected':''}>${n} 2027</option>`).join('')}</select></label>`;['form','team'].forEach(i=>$(i).hidden=!CAN);$('hr').hidden=!CAN}
+function frame(){root.querySelector('.crumb').textContent=K==='cc'?'إدارة الكول سنتر':'إدارة الصيدلية';$('ctl').innerHTML=`<label>الفرع<select id="k"${PH.length<2?' disabled':''}>${PH.map(([k,n])=>`<option value="${k}"${k===K?' selected':''}>${n}</option>`).join('')}</select></label><label>الشهر<select id="mo">${MON.map((n,i)=>`<option value="${i}"${i===M?' selected':''}>${n} 2027</option>`).join('')}</select></label>`;['form','team'].forEach(i=>$(i).hidden=!CAN);$('hr').hidden=!CAN}
 /* ---------- events ---------- */
 root.addEventListener('pointerdown',e=>{selAt=e.target.closest('#plan select')?Date.now():0});
 root.addEventListener('focusout',()=>setTimeout(()=>{if(late&&!busy())draw()},50));
 root.addEventListener('change',e=>{const el=e.target;selAt=0;
-  if(el.id==='k'){K=el.value;['pm','fm','sm'].forEach(i=>delete TX[i]);FX=null;sub();draw()}
+  if(el.id==='k'){K=el.value;TX.no='';$('team').innerHTML='';$('form').innerHTML='';frame();['pm','fm','sm'].forEach(i=>delete TX[i]);FX=null;sub();draw()}
   else if(el.id==='mo'){delete TX.pm;M=+el.value;const L=weeksOf(M);if(!L.includes(W))W=L[0];FX=null;$('form').innerHTML='';draw()}
   else if(el.id==='fv')$('fgw').hidden=el.value!=='g';
+  else if(el.dataset.no){const id=el.dataset.no,n=num(el.value),o=active().find(p=>p.no===n&&p.id!==id);if(!(Number.isInteger(n)&&n>0)||o){el.value=STAFF[id].no||'';return say('sm',o?`الرقم ده مع ${o.n}`:'الرقم مش صحيح',1)}STAFF[id].no=n;S.merge(`salesStaff/${K}/p/${id}`,JSON.stringify({no:n})).then(()=>say('sm','اتحفظ ✓'),c=>say('sm',err(c),1))}
   else if(el.dataset.st)S.merge(`salesStaff/${K}/p/${el.dataset.st}`,JSON.stringify({[el.dataset.k]:el.value})).then(()=>say('sm','اتحفظ ✓'),c=>say('sm',err(c),1));
-  else if(el.dataset.e){const {e:p,d}=el.dataset,x=PLAN[W]=PLAN[W]||{},c=x.c=x.c||{};const was=cell(W,p,d);(c[p]=c[p]||{})[d]=el.value;el.className='ps v-'+(el.value||'z');$('cov').innerHTML=cov(staff().filter(q=>!q.x||c[q.id]));
-    const w=W;say('pm','جاري الحفظ…');S.merge(`salesPlan/${K}/w/${w}`,JSON.stringify({c:{[p]:{[d]:el.value}},...stamp()})).then(()=>say('pm','اتحفظ ✓'),z=>{const q=((PLAN[w]||{}).c||{})[p];if(q)q[d]=was;say('pm',err(z),1);draw()})}
+  else if(el.dataset.e){const {e:p,d,io}=el.dataset,q=STAFF[p]||{},was=cell(W,p,d),box=el.closest('.dy'),[a,b]=box.querySelectorAll('select');let v=a.value;
+    if(v&&v!=='off'&&v!=='lv'){let t=isH(was)?b.value:q.f===v&&q.t?q.t:hm(mn(v)+(q.f&&q.t?len(q.f+'-'+q.t):8)*60);if(t===v){if(io==='t'){b.value=was.slice(6);return say('pm','الخروج زي الدخول',1)}t=hm(mn(v)+480)}v+='-'+t;if(![...b.options].some(o=>o.value===t))b.add(new Option(tm(t),t));b.value=t}
+    b.hidden=!isH(v);box.className='dy '+vc(v);setDay(p,d,v);refreshSums(p);
+    const w=W;say('pm','جاري الحفظ…');S.merge(`salesPlan/${K}/w/${w}`,JSON.stringify({c:{[p]:{[d]:v}},...stamp()})).then(()=>say('pm','اتحفظ ✓'),z=>{const q=((PLAN[w]||{}).c||{})[p];if(q)q[d]=was;say('pm',err(z),1);draw()})}
 });
-root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='sn')root.querySelector('[data-sadd]').click()});
+root.addEventListener('input',e=>{if(e.target.id!=='an')return;const v=e.target.value,p=byNo(v),n=$('ap');n.style.color=p?'#7fe3ab':'#FFD56B';n.textContent=!v?'':p?`${p.n} · ${hrs(p)||'من غير مواعيد'}`:'مفيش موظف بالرقم ده'});
+root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='an')root.querySelector('[data-an]').click();if(e.key==='Enter'&&e.target.id==='sn')root.querySelector('[data-sadd]').click()});
 const num=v=>{const s=String(v||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/٫/g,'.').replace(/[,٬\s]/g,'');return/^\d+(\.\d+)?$/.test(s)?+s:NaN};
 root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset,has=k=>k in D;
   if(has('w')){W=D.w;delete TX.pm;draw()}
   else if(has('open')){const v=!(PLAN[W]||{}).open;S.merge(`salesPlan/${K}/w/${W}`,JSON.stringify({open:v})).catch(c=>alertMsg(err(c)))}
   else if(has('copy')){const c=Object.fromEntries(Object.entries(PLAN[wid(wd(W)-7*DAY)].c).filter(([id])=>STAFF[id]&&!STAFF[id].x));b.disabled=true;S.merge(`salesPlan/${K}/w/${W}`,JSON.stringify({c,...stamp()})).then(()=>say('pm','اتنسخ ✓ راجعه وعدّل اللي محتاج يتغير'),x=>{b.disabled=false;say('pm',err(x),1)})}
+  else if(has('an')){const i=$('an'),p=byNo(i.value),bad=t=>{$('ap').style.color='#FF9A8C';$('ap').textContent=t};i.focus();if(!p)return bad(i.value?'مفيش موظف بالرقم ده':'اكتب رقم الموظف');if(inPlan().includes(p.id))return bad(`${p.n} موجود في البلان`);i.value='';putIn([p])}
+  else if(has('all'))putIn(active().filter(p=>!inPlan().includes(p.id)))
+  else if(has('out')){if(!D.sure){D.sure=1;b.textContent='متأكد؟';return}const e=D.out;S.merge(`salesPlan/${K}/w/${W}`,JSON.stringify({c:{[e]:Object.fromEntries(DOW.map((_,i)=>[i,'']))},...stamp()})).then(()=>say('pm','اتشال من البلان'),z=>say('pm',err(z),1))}
   else if(has('ft')){delete TX.fm;FT=D.ft;FX=null;$('form').innerHTML=formBox()}
   else if(has('fx')){FX=null;$('form').innerHTML=formBox()}
   else if(has('sh')){const [d,s]=D.sh.split('|');delete TX.fm;FT='d';FX={d,s:+s,v:-MA.live.days[K][d]['x'+s]};$('form').innerHTML=formBox();$('form').scrollIntoView({block:'center'});$('fe').focus()}
@@ -639,14 +673,14 @@ root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b
     try{await S.set(`salesHr/${K}/i/${id}`,JSON.stringify(r));FX=null;M=+date.slice(5,7)-1;const L=weeksOf(M);if(!L.includes(W))W=L[0];frame();b.blur();$('form').innerHTML='';draw();say('fm',`اتسجل: ${r.n}، ${amt(r)}.`)}catch(c){b.disabled=false;bad(err(c))}}
   else if(has('rm')||has('sx')){if(!D.sure){D.sure=1;b.textContent='متأكد؟ دوس تاني';return}
     (has('rm')?S.del(`salesHr/${K}/i/${D.rm}`):S.merge(`salesStaff/${K}/p/${D.sx}`,JSON.stringify({x:true}))).catch(c=>alertMsg(err(c)))}
-  else if(has('sadd')){const n=$('sn').value.trim().replace(/\s+/g,' ');if(!n)return say('sm','اكتب اسم الموظف',1);const old=staff().find(p=>p.n===n);if(old&&!old.x)return say('sm','الاسم ده موجود في الفرع',1);const f=$('sf').value,t=$('st').value;if(!f||!t)return say('sm','اكتب بداية ونهاية الشيفت',1);if(f===t)return say('sm','بداية ونهاية الشيفت زي بعض',1);
+  else if(has('sadd')){const n=$('sn').value.trim().replace(/\s+/g,' ');if(!n)return say('sm','اكتب اسم الموظف',1);const old=staff().find(p=>p.n===n);if(old&&!old.x)return say('sm','الاسم ده موجود في الفرع',1);const no=num($('sx').value),o=active().find(p=>p.no===no);if(!(Number.isInteger(no)&&no>0))return say('sm','اكتب رقم الموظف',1);if(o)return say('sm',`الرقم ده مع ${o.n}`,1);const f=$('sf').value,t=$('st').value;if(!f||!t)return say('sm','اكتب بداية ونهاية الشيفت',1);if(f===t)return say('sm','بداية ونهاية الشيفت زي بعض',1);
     const id=old?old.id:Date.now().toString(36)+Math.random().toString(36).slice(2,5);b.disabled=true;
-    S.merge(`salesStaff/${K}/p/${id}`,JSON.stringify({n,j:$('sj').value,f,t,x:false,o:old?old.o||0:Date.now()})).then(()=>{delete TX.sm;STAFF[id]={...STAFF[id],n,j:$('sj').value,f,t,x:false,o:old?old.o||0:Date.now()};$('team').innerHTML=staffBox();$('sn').focus()},c=>{b.disabled=false;say('sm',err(c),1)})}
+    S.merge(`salesStaff/${K}/p/${id}`,JSON.stringify({n,no,j:$('sj').value,f,t,x:false,o:old?old.o||0:Date.now()})).then(()=>{delete TX.sm;STAFF[id]={...STAFF[id],n,no,j:$('sj').value,f,t,x:false,o:old?old.o||0:Date.now()};$('team').innerHTML=staffBox();$('sn').focus()},c=>{b.disabled=false;say('sm',err(c),1)})}
   else if(has('xp')||has('xh'))book(has('xp'));
 });
 const alertMsg=t=>{$('ld').textContent=t;$('ld').scrollIntoView({block:'center'})};
 function book(plan){const X=window.XLSX,wb=X.utils.book_new(),n=PH.find(p=>p[0]===K)[1],add=(a,s,w)=>{const ws=X.utils.aoa_to_sheet(a);ws['!cols']=w.map(wch=>({wch}));X.utils.book_append_sheet(wb,ws,s)};wb.Workbook={Views:[{RTL:true}]};
-  if(plan){const L=staff().filter(p=>!p.x||((PLAN[W]||{}).c||{})[p.id]);add([['الموظف','الوظيفة','الشيفت من – إلى',...DOW.map((d,i)=>`${d} ${dm(wd(W)+i*DAY)}`)],...L.map(p=>[p.n,p.j||'',hrs(p),...DOW.map((_,i)=>cell(W,p.id,i)?VN[cell(W,p.id,i)]:'')]),...SH.map((s,j)=>[`عدد ${s}`,'','',...DOW.map((_,i)=>L.filter(p=>on(cell(W,p.id,i),j)).length)])],'البلان',[24,14,18,...DOW.map(()=>18)]);X.writeFile(wb,`بلان ${n} ${dm(wd(W))}.xlsx`);return}
+  if(plan){const L=rowsOf(inPlan()),R=n=>Math.round(n*100)/100;add([['الرقم','الموظف','الوظيفة',...DOW.map((d,i)=>`${d} ${dm(wd(W)+i*DAY)}`),'أيام الشغل','ساعات الأسبوع','متوسط اليوم'],...L.map(p=>{const w=wk(p.id);return[p.no||'',p.n,p.j||'',...DOW.map((_,i)=>cell(W,p.id,i)?vt(cell(W,p.id,i)):''),w.d,R(w.t),R(w.a)]}),...SH.map((s,j)=>['',`عدد ${s}`,'',...DOW.map((_,i)=>L.filter(p=>on(cell(W,p.id,i),j)).length)]),['','متوسط الموظف','',...DOW.map(()=>''),...['d','t'].map(k=>{const A=L.map(p=>wk(p.id)).filter(w=>w.d);return A.length?R(A.reduce((a,w)=>a+w[k],0)/A.length):0})]],'البلان',[8,24,16,...DOW.map(()=>18),11,13,12]);X.writeFile(wb,`بلان ${n} ${dm(wd(W))}.xlsx`);return}
   const A=items('d'),B=items('o'),N=r=>(STAFF[r.e]||{}).n||r.n,s=(L,f)=>L.filter(f).reduce((a,r)=>a+r.v,0),ids=[...new Set([...A,...B].map(r=>r.e))];
   add([['الموظف','خصم بالأيام','خصم بالجنيه','ساعات زيادة'],...ids.map(e=>[N([...A,...B].find(r=>r.e===e)),s(A,r=>r.e===e&&r.u!=='g'),s(A,r=>r.e===e&&r.u==='g'),s(B,r=>r.e===e)])],'الإجمالي',[26,14,14,14]);
   add([['التاريخ','الموظف','أيام','جنيه','السبب','سجّلها'],...A.map(r=>[r.date,N(r),r.u==='g'?'':r.v,r.u==='g'?r.v:'',r.why,r.bn])],'الخصومات',[12,26,8,10,40,18]);
@@ -2121,10 +2155,11 @@ function render(){hideTip();document.querySelector('.filters').hidden=!!ENTRY[F.
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(F.tab!=='data'&&F.tab!=='adm'&&!ENTRY[F.tab])render();},150);});
 BR.forEach((b,i)=>SAVED.set(b,histDoc(b,i)+payDoc(b)));
 // everyone gets only the tabs that match what the server lets them read
-const off=[].concat(ADM?[]:['acc'],ADM||ME.role==='ccm'?[]:['ccin'],PAY?[]:['sal'],BR.some(b=>SHIFT_BR.includes(b))?[]:['sh'],BR.every(b=>DELIVERY_ONLY.includes(b))?['inv']:[],ADM||ME.role==='view'&&BR.some(b=>TG[b]&&TG[b]!=='cc')?[]:['adm']);
+const off=[].concat(ADM?[]:['acc'],ADM||ME.role==='ccm'?[]:['ccin'],PAY?[]:['sal'],BR.some(b=>SHIFT_BR.includes(b))?[]:['sh'],BR.every(b=>DELIVERY_ONLY.includes(b))?['inv']:[],ADM||['view','ccm'].includes(ME.role)&&BR.some(b=>TG[b])?[]:['adm']);
 off.forEach(t=>document.querySelector(`#tabs [data-t=${t}]`).hidden=true);
 if(!PAY)['kP','kR'].forEach(x=>document.getElementById(x).closest('.t').hidden=true);
 {const h=document.createElement('div');h.id='tgHost';document.getElementById('tgSlot').appendChild(h);TargetApp(h,TARGET,MA);}
+if(ME.role==='ccm')document.querySelector('#tabs [data-t=adm]').textContent='إدارة الكول سنتر';
 const ADMIN=off.includes('adm')?null:AdmApp(document.getElementById('sc-adm').appendChild(document.createElement('div')),MA);
 document.body.classList.remove('locked');buildFilters();
 // like purchasing: with more than one branch, ask which one before showing anything
