@@ -869,7 +869,7 @@ const dfTx=v=>`${v<0?'عجز':'زيادة'} ${f0(Math.abs(v))}`;
 const dfLn=(v,why,w)=>v?`<span class="dl${v>0?' p':''}">${dfTx(v)}${why?' · '+esc(why):''}${w?'<br>'+esc(wName(w)):''}</span>`:'';
 const wName=w=>String(w).slice(String(w).indexOf('|')+1),needW=(e,s)=>!!e['x'+s]&&['خطأ عد','عجز كاشير'].includes(e['r'+s]);// these two reasons must name someone
 // the pharmacy's staff, for the accountant to choose from; without the list the name is typed
-const CREW={};function crew(k){if(k in CREW)return CREW[k];CREW[k]=[];MA.S.list(`salesStaff/${k}/p`).then(j=>{CREW[k]=JSON.parse(j).filter(p=>!p.x).sort((a,b)=>(a.no||1e9)-(b.no||1e9));if(CREW[k].length)view.querySelectorAll(`[id^="dv-${k}-"] input`).forEach(i=>{if(i!==root.activeElement){const{date,w:s}=i.dataset;i.parentNode.innerHTML=whoCell(k,date,s,Store.day(k,date)||{})}})},()=>{});return CREW[k]}
+const CREW={},CREWP={};function crew(k){if(k in CREW)return CREW[k];CREW[k]=[];CREWP[k]=MA.S.list(`salesStaff/${k}/p`).then(j=>{CREW[k]=JSON.parse(j).filter(p=>!p.x).sort((a,b)=>(a.no||1e9)-(b.no||1e9));if(CREW[k].length)view.querySelectorAll(`[id^="dv-${k}-"] input`).forEach(i=>{if(i!==root.activeElement){const{date,w:s}=i.dataset;i.parentNode.innerHTML=whoCell(k,date,s,Store.day(k,date)||{})}});if($id('dedBox'))later()},()=>{});return CREW[k]}
 function whoCell(k,date,s,e){if(!needW(e,s))return'';const w=e['w'+s]||'',L=crew(k),id=`dp-${k}-${date}-${s}`,at=`id="${id}" data-date="${date}" data-w="${s}" aria-label="المسؤول ${SNAME[s]}"`,c=`rs${w?'':' need'}`;
   if(!L.length)return`<input ${at} class="${c} wi" maxlength="60" placeholder="اسم المسؤول" value="${esc(w&&wName(w))}">`;
   const V=L.map(p=>p.id+'|'+p.n);return`<select ${at} class="${c}"><option value="">المسؤول؟</option>${(w&&!V.includes(w)?[w]:[]).concat(V).map(v=>{const p=L.find(p=>p.id+'|'+p.n===v);return`<option value="${esc(v)}"${v===w?' selected':''}>${p&&p.no?p.no+' · ':''}${esc(wName(v))}</option>`}).join('')}</select>`}
@@ -881,13 +881,30 @@ function dfCells(k,date,s,e,lab){
   const v=e['x'+s],w=e['r'+s]||'',g=sgOf(k,date,s),L=w&&!WHY.includes(w)?[...WHY,w]:WHY;
   return `<td><div class="df"><button type="button" data-sg="${date}|${s}" class="${g>0?'p':v==null?'z':''}" aria-label="${lab}: ${g>0?'زيادة':'عجز'}، دوس للتغيير">${g>0?'زيادة':'عجز'}</button><input id="dx-${k}-${date}-${s}" data-date="${date}" data-x="${s}" inputmode="decimal" aria-label="${lab} قيمة العجز أو الزيادة" value="${v==null?'':Math.abs(v)}"></div></td><td><select class="rs${v&&!w?' need':''}" id="dw-${k}-${date}-${s}" data-date="${date}" data-r="${s}" aria-label="${lab} سبب العجز أو الزيادة"><option value="">اختار السبب</option>${L.map(x=>`<option${x===w?' selected':''}>${esc(x)}</option>`).join('')}</select><div id="dv-${k}-${date}-${s}">${whoCell(k,date,s,e)}</div></td>`;
 }
-/* two more figures the accountant writes once a day: m = debts on the pharmacy system, v = advances. Never part of the sales */
-const DX=[['m','مديونيات الجهاز'],['v','السلف']],dxSum=(k,m,f)=>mDates(m).reduce((o,dt)=>o+((Store.day(k,dt)||{})[f]||0),0);
-// shortages of the month that name someone (or should): one line per shift
-const crewShort=(k,m)=>mDates(m).flatMap(dt=>{const e=Store.day(k,dt)||{};return[0,1,2].filter(s=>e['x'+s]<0&&needW(e,s)).map(s=>{const w=e['w'+s]||'',n=w&&wName(w).trim(),p=n&&(crew(k).find(p=>w.startsWith(p.id+'|'))||crew(k).find(p=>p.n===n));return{dt,s,v:-e['x'+s],r:e['r'+s],n:n||'',no:p&&p.no||''}})});
-function crewBox(p,m){const L=crewShort(p.k,m),G=new Map();L.forEach(x=>{const o=G.get(x.n)||{n:x.n,no:x.no,c:0,t:0,L:[]};if(x.r==='خطأ عد')o.c+=x.v;o.t+=x.v;o.L.push(x);G.set(x.n,o)});
-  const R=[...G.values()].sort((a,b)=>!a.n-!b.n||b.t-a.t),T=sum(R.map(o=>o.t)),C=sum(R.map(o=>o.c));
-  return `<div class="t" id="crewBox" style="margin-top:12px"><div class="tt">عجز الكاشير على الموظفين: ${esc(p.n)} · ${MON[m]} 2027</div>${R.length?`<div class="scroll"><table><thead><tr><th class="name">الموظف</th><th class="n">عجز كاشير</th><th class="n">خطأ عد</th><th class="n">الإجمالي</th><th>التفاصيل</th></tr></thead><tbody>${R.map(o=>`<tr><td class="name">${o.n?(o.no?`<span class="mut">${o.no} ·</span> `:'')+esc(o.n):'<b style="color:#ffb4a8">من غير مسؤول</b>'}</td><td class="n">${f0(o.t-o.c)}</td><td class="n">${f0(o.c)}</td><td class="n"><b>${f0(o.t)}</b></td><td style="white-space:normal;min-width:220px">${o.L.map(x=>`${+x.dt.slice(8)} ${MON[m]} ${SNAME[x.s]}: ${f0(x.v)}`).join(' · ')}</td></tr>`).join('')}<tr class="tot"><td class="name">الإجمالي</td><td class="n">${f0(T-C)}</td><td class="n">${f0(C)}</td><td class="n">${f0(T)}</td><td></td></tr></tbody></table></div>`:'<div class="tn">مفيش عجز متسجل على موظفين في الشهر ده.</div>'}<p class="note">بيتملى لوحده من الجدول اللي فوق: أي عجز سببه عجز كاشير أو خطأ عد. القيمة دي مش بتتخصم من الموظف لوحدها، الخصم بيتسجل من إدارة الصيدلية.</p></div>`}
+/* what is taken from salaries at the end of the month: till shortages (from the closings), advances and the debts on the pharmacy system.
+   advance = field v+id on its day, debt = field m+id on the last day of the month, both 'staff id|name|pounds' */
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5),AD={},adOf=k=>AD[k]||(AD[k]={t:'v',d:'',w:'',a:'',msg:'',x:''});
+const dedRead=v=>{const[id,n,a]=String(v).split('|');return{id,n,v:+a||0}};
+function dedLines(k,m){const C=crew(k),L=[],put=(t,dt,id,n,v,o)=>{if(!v)return;const p=C.find(p=>id&&p.id===id)||C.find(p=>p.n===n);L.push({t,dt,v,key:p?p.id:n?'n:'+n:'',n:p?p.n:n||'',no:p&&p.no||'',...o})};
+  mDates(m).forEach(dt=>{const e=Store.day(k,dt)||{};[0,1,2].forEach(s=>{if(e['x'+s]<0&&needW(e,s)){const w=e['w'+s]||'';put(e['r'+s]==='خطأ عد'?'c':'x',dt,w.split('|')[0],w&&wName(w).trim(),-e['x'+s],{s})}});
+    Object.keys(e).forEach(f=>{if(!/^[vm]./.test(f))return;const o=dedRead(e[f]);put(f[0],dt,o.id,o.n,o.v,{f})})});return L}
+const DN={x:'عجز كاشير',c:'خطأ عد',v:'السلف',m:'مديونية الجهاز'},DK=Object.keys(DN);
+function dedRows(k,m,all){const G=new Map();if(all)crew(k).forEach(p=>G.set(p.id,{key:p.id,n:p.n,no:p.no||'',x:0,c:0,v:0,m:0,L:[]}));
+  dedLines(k,m).forEach(l=>{const o=G.get(l.key)||{key:l.key,n:l.n,no:l.no,x:0,c:0,v:0,m:0,L:[]};o[l.t]+=l.v;o.L.push(l);G.set(l.key,o)});
+  return[...G.values()].map(o=>({...o,T:sum(DK.map(t=>o[t]))})).sort((a,b)=>!a.n-!b.n||(a.no||1e9)-(b.no||1e9)||b.T-a.T)}
+function dedBox(p,m,edit){const k=p.k,R=dedRows(k,m,edit),A=adOf(k),C=crew(k),mon=MON[m],last=iso(m,DAYS[m]);
+  const form=edit?`<div class="ctl"><label for="ad-t">النوع<select id="ad-t" data-ad="t"><option value="v"${A.t==='v'?' selected':''}>سلفة</option><option value="m"${A.t==='m'?' selected':''}>مديونية الجهاز</option></select></label>
+  ${A.t==='v'?`<label for="ad-d">اليوم<select id="ad-d" data-ad="d"><option value="">اختار اليوم</option>${mDates(m).map((dt,i)=>`<option value="${i+1}"${+A.d===i+1?' selected':''}>${i+1} ${DOW[new Date(2027,m,i+1).getDay()]}</option>`).join('')}</select></label>`:''}
+  <label for="ad-w">الموظف${C.length?`<select id="ad-w" data-ad="w"><option value="">اختار الموظف</option>${C.map(q=>`<option value="${esc(q.id)}"${q.id===A.w?' selected':''}>${q.no?q.no+' · ':''}${esc(q.n)}</option>`).join('')}</select>`:`<input id="ad-w" data-ad="w" maxlength="60" placeholder="اسم الموظف" value="${esc(A.w)}">`}</label>
+  <label for="ad-a">المبلغ<input id="ad-a" data-ad="a" inputmode="decimal" style="width:120px" value="${esc(A.a)}"></label><button class="btn" type="button" data-adv="add">إضافة</button><span class="tn" id="ad-m" aria-live="polite">${esc(A.msg)}</span></div>`:'';
+  const det=l=>{const b=`${+l.dt.slice(8)} ${mon}`;if(l.t==='m')return'';const x=l.t==='v'?`سلفة ${b}: ${f0(l.v)}`:`${DN[l.t]} ${b} ${SNAME[l.s]}: ${f0(l.v)}`;const id=l.dt+'|'+l.f;
+    return`<span style="display:inline-block;margin:2px 0 2px 12px">${x}${edit&&l.t==='v'?` <button class="btn l" type="button" data-adx="${id}" aria-label="مسح ${x}" style="height:28px;padding:0 8px;color:#fff">${A.x===id?'متأكد؟ امسح':'✕'}</button>`:''}</span>`};
+  const S=t=>sum(R.map(o=>o[t]));
+  return `<div class="t wide" id="dedBox" style="margin-top:12px"><div class="tt">خصومات الموظفين من المرتب: ${esc(p.n)} · ${mon} 2027</div>${form}${R.length?`<div class="scroll"><table><thead><tr><th class="name">الموظف</th>${DK.map(t=>`<th class="n">${DN[t]}</th>`).join('')}<th class="n">إجمالي الخصم</th><th>التفاصيل</th></tr></thead><tbody>${R.map(o=>`<tr><td class="name">${o.n?(o.no?`<span class="mut">${o.no} ·</span> `:'')+esc(o.n):'<b style="color:#ffb4a8">من غير مسؤول</b>'}</td>${['x','c','v'].map(t=>`<td class="n">${o[t]?f0(o[t]):'<span class="mut">—</span>'}</td>`).join('')}<td class="n">${edit&&o.n?`<input id="md-${esc(o.key)}" data-md="${esc(o.key)}" data-n="${esc(o.n)}" inputmode="decimal" aria-label="مديونية الجهاز ${esc(o.n)}" value="${o.m||''}">`:o.m?f0(o.m):'<span class="mut">—</span>'}</td><td class="n"><b>${f0(o.T)}</b></td><td style="white-space:normal;min-width:240px">${o.L.map(det).join('')}</td></tr>`).join('')}<tr class="tot"><td class="name">الإجمالي</td>${[...DK,'T'].map(t=>`<td class="n">${f0(S(t))}</td>`).join('')}<td></td></tr></tbody></table></div>`:'<div class="tn">مفيش سلف ولا مديونيات ولا عجز على موظفين في الشهر ده.</div>'}
+  <p class="note">${edit?'<b>السلف:</b> سجّل كل سلفة لوحدها باسم الموظف، والبرنامج بيجمعهم. <b>مديونية الجهاز:</b> رقم واحد لكل موظف آخر الشهر. ':''}العجز بييجي لوحده من التقفيل (عجز كاشير أو خطأ عد). ${edit?'<b>إجمالي الخصم</b> هو اللي يتخصم من مرتب الشهر، وبيطلع في Excel من زرار "شيت خصومات الموظفين".':'المحاسب هو اللي بيكتب السلف والمديونيات.'}</p></div>`}
+/* one field per staff member: the debt of the month */
+function setDebt(k,m,key,n,v){const dt=iso(m,DAYS[m]),e=Store.day(k,dt)||{},id=key.startsWith('n:')?'':key,L=dedLines(k,m).filter(l=>l.t==='m'&&l.key===key);L.slice(1).forEach(l=>Store.setDay(k,l.dt,l.f,null));
+  const f=L[0]?L[0].f:'m'+(id||uid());Store.setDay(k,dt,f,v?`${id}|${n}|${v}`:null)}
 function entry(p,P,edit){
   if(p.cc)return edit?ccEntry(P):ccDaily(P);if(edit)crew(p.k);
   const em=Store.ui().em??P.m;
@@ -897,16 +914,16 @@ function entry(p,P,edit){
     const date=iso(em,d),e=Store.day(p.k,date)||{},x=dayData(p,date),dw=new Date(2027,em,d).getDay(),g=tgt(p,idx(date)),t=g.t,k=KIND[idx(date)];
     const dash='<span class="mut">—</span>';
     const inp=s=>(edit?`<td style="border-inline-start:1px solid rgba(255,255,255,.18)"><input id="dy-${p.k}-${date}-${s}" data-date="${date}" data-s="${s}" inputmode="numeric" aria-label="${d} ${MON[em]} ${SNAME[s]}" value="${e['s'+s]??''}" placeholder="${f0(g.s[s])}"></td>${dfCells(p.k,date,s,e,`${d} ${MON[em]} ${SNAME[s]}`)}`:`<td class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)"><b>${x?f0(x.t[s]):dash}</b>${dfLn(e['x'+s],e['r'+s],e['w'+s])}</td>`)+(edit?'':`<td class="n">${x?f0(x.i[s]):dash}</td><td class="n mut">${x?f0(x.d[s]):dash}</td>`);// in-store and call center: the pharmacy page only
-    rows+=`<tr class="${date===tIso?'today':''}${dw===5?' fri':''}"><td class="name">${d} <span class="mut">${DOW[dw]}${k==='r'?' · رمضان':k==='f'?' · عيد':k==='a'?' · الأضحى':''}</span></td><td class="n mut">${f0(t)}</td>${[0,1,2].map(s=>inp(s)).join('')}<td class="n" id="dt-${date}" style="border-inline-start:1px solid rgba(255,255,255,.18)">${x?f0(x.a):'<span class="mut">—</span>'}</td>${edit?'':`<td class="n">${x?f0(x.ai):'—'}</td><td class="n mut">${x?f0(x.ad):'—'}</td>`}<td class="n" id="dp-${date}">${x?pc(x.a/t):'<span class="mut">—</span>'}</td><td class="n" id="dd-${date}" style="border-inline-start:1px solid rgba(255,255,255,.18)">${dfTot(dfDay(e))}</td>${DX.map(([f,n])=>edit?`<td style="border-inline-start:1px solid rgba(255,255,255,.18)"><input id="dg-${p.k}-${date}-${f}" data-date="${date}" data-g="${f}" inputmode="decimal" aria-label="${d} ${MON[em]} ${n}" value="${e[f]??''}"></td>`:`<td class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">${e[f]?f0(e[f]):dash}</td>`).join('')}</tr>`;
+    rows+=`<tr class="${date===tIso?'today':''}${dw===5?' fri':''}"><td class="name">${d} <span class="mut">${DOW[dw]}${k==='r'?' · رمضان':k==='f'?' · عيد':k==='a'?' · الأضحى':''}</span></td><td class="n mut">${f0(t)}</td>${[0,1,2].map(s=>inp(s)).join('')}<td class="n" id="dt-${date}" style="border-inline-start:1px solid rgba(255,255,255,.18)">${x?f0(x.a):'<span class="mut">—</span>'}</td>${edit?'':`<td class="n">${x?f0(x.ai):'—'}</td><td class="n mut">${x?f0(x.ad):'—'}</td>`}<td class="n" id="dp-${date}">${x?pc(x.a/t):'<span class="mut">—</span>'}</td><td class="n" id="dd-${date}" style="border-inline-start:1px solid rgba(255,255,255,.18)">${dfTot(dfDay(e))}</td></tr>`;
   }
   const ma=monthAct(p,em),mt=MON.length&&mDates(em).reduce((o,dt)=>o+(dayData(p,dt)?p.dt[idx(dt)]:0),0),T=p.t[em];
-  rows+=`<tr class="tot"><td class="name">الشهر</td><td class="n">${f0(T)}</td>${[0,1,2].map(s=>`<td class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">${f0(ma.t[s])}${edit?'</td><td colspan="2">':''}${dfSum(p.k,em,s).map(v=>dfLn(v)).join('')}</td>${edit?'':`<td class="n">${f0(ma.i[s])}</td><td class="n">${f0(ma.d[s])}</td>`}`).join('')}<td class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">${f0(ma.a)}</td>${edit?'':`<td class="n">${f0(ma.ai)}</td><td class="n">${f0(ma.ad)}</td>`}<td class="n">${ma.n?pc(ma.a/mt):'<span class="mut">—</span>'}</td><td class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">${dfTot([0,1,2].map(s=>dfSum(p.k,em,s)).reduce((o,v)=>[o[0]+v[0],o[1]+v[1]],[0,0]))}</td>${DX.map(([f])=>`<td class="n" id="dgt-${f}" style="border-inline-start:1px solid rgba(255,255,255,.18)">${f0(dxSum(p.k,em,f))}</td>`).join('')}</tr>`;
+  rows+=`<tr class="tot"><td class="name">الشهر</td><td class="n">${f0(T)}</td>${[0,1,2].map(s=>`<td class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">${f0(ma.t[s])}${edit?'</td><td colspan="2">':''}${dfSum(p.k,em,s).map(v=>dfLn(v)).join('')}</td>${edit?'':`<td class="n">${f0(ma.i[s])}</td><td class="n">${f0(ma.d[s])}</td>`}`).join('')}<td class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">${f0(ma.a)}</td>${edit?'':`<td class="n">${f0(ma.ai)}</td><td class="n">${f0(ma.ad)}</td>`}<td class="n">${ma.n?pc(ma.a/mt):'<span class="mut">—</span>'}</td><td class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">${dfTot([0,1,2].map(s=>dfSum(p.k,em,s)).reduce((o,v)=>[o[0]+v[0],o[1]+v[1]],[0,0]))}</td></tr>`;
   return `<div class="tt">${edit?'تقفيل الشيفتات اليومي: '+esc(p.n):'البيع اليومي بالشيفت'}</div>
   <div class="ctl"><label for="em">الشهر<select id="em">${MON.map((n,i)=>`<option value="${i}"${i===em?' selected':''}>${n} 2027</option>`).join('')}</select></label>
   <div class="tn">تارجت ${MON[em]}: <b>${f0(p.t[em])}</b> · تارجت كل يوم مكتوب جنبه</div></div>
-  <div class="scroll${edit?' edt':''}" style="max-height:560px;overflow-y:auto"><table><thead><tr><th class="name" rowspan="2">اليوم</th><th class="n" rowspan="2">تارجت اليوم</th>${SNAME.map(n=>`<th colspan="3" style="text-align:center;border-inline-start:1px solid rgba(255,255,255,.18)">${n}</th>`).join('')}<th colspan="${edit?1:3}" style="text-align:center;border-inline-start:1px solid rgba(255,255,255,.18)">اليوم كله</th><th class="n" rowspan="2">من التارجت</th><th class="n" rowspan="2" style="border-inline-start:1px solid rgba(255,255,255,.18)">إجمالي<br>العجز / الزيادة</th>${DX.map(([,n])=>`<th class="n" rowspan="2" style="border-inline-start:1px solid rgba(255,255,255,.18)">${n.replace(' ','<br>')}</th>`).join('')}</tr>
+  <div class="scroll${edit?' edt':''}" style="max-height:560px;overflow-y:auto"><table><thead><tr><th class="name" rowspan="2">اليوم</th><th class="n" rowspan="2">تارجت اليوم</th>${SNAME.map(n=>`<th colspan="3" style="text-align:center;border-inline-start:1px solid rgba(255,255,255,.18)">${n}</th>`).join('')}<th colspan="${edit?1:3}" style="text-align:center;border-inline-start:1px solid rgba(255,255,255,.18)">اليوم كله</th><th class="n" rowspan="2">من التارجت</th><th class="n" rowspan="2" style="border-inline-start:1px solid rgba(255,255,255,.18)">إجمالي<br>العجز / الزيادة</th></tr>
   <tr>${[0,1,2,3].map(i=>`<th class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">الإجمالي</th>${!edit?'<th class="n">ريون</th><th class="n">كول سنتر</th>':i<3?'<th>العجز / الزيادة</th><th>السبب</th>':''}`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="note">${edit?'اكتب تقفيل كل شيفت (الإجمالي). الرقم الباهت جوه الخانة هو تارجت الشيفت في اليوم.<br><b>العجز والزيادة:</b> دوس على الزرار لو عايز تبدّل بين عجز وزيادة، واكتب القيمة، واختار السبب. لو السبب خطأ عد أو عجز كاشير لازم تختار المسؤول، وهيظهر في إدارة الصيدلية. القيمة دي للمتابعة بس ومش بتتجمع على البيع ولا بتتخصم منه.<br><b>مديونيات الجهاز والسلف:</b> رقم واحد لليوم كله في كل خانة. للمتابعة بس ومش داخلين في البيع ولا في العجز.':'الأرقام دي بيكتبها المحاسب من شاشة المحاسب، والكول سنتر بيكتب التوصيل من شاشته. الريون = الإجمالي ناقص الكول سنتر.'}</p>`;
+  <p class="note">${edit?'اكتب تقفيل كل شيفت (الإجمالي). الرقم الباهت جوه الخانة هو تارجت الشيفت في اليوم.<br><b>العجز والزيادة:</b> دوس على الزرار لو عايز تبدّل بين عجز وزيادة، واكتب القيمة، واختار السبب. لو السبب خطأ عد أو عجز كاشير لازم تختار المسؤول، وهيظهر في إدارة الصيدلية. القيمة دي للمتابعة بس ومش بتتجمع على البيع ولا بتتخصم منه.':'الأرقام دي بيكتبها المحاسب من شاشة المحاسب، والكول سنتر بيكتب التوصيل من شاشته. الريون = الإجمالي ناقص الكول سنتر.'}</p>`;
 }
 function ccEntry(P){
   const u=Store.ui(),cm=u.cm??P.m,cd=Math.min(u.cd??P.d,DAYS[cm]),date=iso(cm,cd),cc=D.find(p=>p.cc),t=cc.dt[idx(date)];
@@ -936,13 +953,13 @@ function accScreen(){
   <div class="ctl"><label for="acc-p">الصيدلية<select id="acc-p">${ENT.map(b=>`<option value="${b.k}"${b.k===k?' selected':''}>${esc(b.n)}</option>`).join('')}</select></label></div>
   <div class="t" style="margin-bottom:12px"><div class="tt">Excel</div><div class="ctl" style="margin-bottom:0">
     <button class="btn" type="button" data-xl="one">تصدير ${esc(p.n)}</button>${ENT.length>1?'<button class="btn" type="button" data-xl="all">تصدير كل الصيدليات</button>':''}
-    <label class="btn" for="xlf" style="display:inline-flex;align-items:center;cursor:pointer;color:#fff">استيراد شيت</label><input type="file" id="xlf" accept=".xlsx,.xls,.csv" hidden>
+    <button class="btn" type="button" data-xl="ded">شيت خصومات الموظفين</button><label class="btn" for="xlf" style="display:inline-flex;align-items:center;cursor:pointer;color:#fff">استيراد شيت</label><input type="file" id="xlf" accept=".xlsx,.xls,.csv" hidden>
     <span class="tn" id="xlm" aria-live="polite">${XM||`التصدير بيطلّع شهر ${MON[Store.ui().em??P.m]}. املا نفس الشيت وارفعه تاني.`}</span></div>${IMP?impBox():''}</div>
-  <div class="t">${entry(p,P,true)}</div>${crewBox(p,Store.ui().em??P.m)}</section>`;
+  <div class="t">${entry(p,P,true)}</div>${dedBox(p,Store.ui().em??P.m,true)}</section>`;
 }
 /* ---------- Excel for the daily closings: the exported sheet is also the sheet to fill in and import ---------- */
 let IMP=null,XM='',UNDO=null;
-const fLab=f=>(DX.find(x=>x[0]===f)||[])[1]||SNAME[f[1]]+({x:' العجز/الزيادة',r:' السبب',w:' المسؤول'}[f[0]]||''),fVal=(f,v)=>f[0]==='x'?dfTx(v):f[0]==='r'?esc(v):f[0]==='w'?esc(wName(v)):f0(v);// f = s0-s2 sales, x0-x2 shortage or surplus, r0-r2 reason
+const fLab=f=>SNAME[f[1]]+({x:' العجز/الزيادة',r:' السبب',w:' المسؤول'}[f[0]]||''),fVal=(f,v)=>f[0]==='x'?dfTx(v):f[0]==='r'?esc(v):f[0]==='w'?esc(wName(v)):f0(v);// f = s0-s2 sales, x0-x2 shortage or surplus, r0-r2 reason
 function impBox(){
   const I=IMP,by={};I.items.forEach(x=>{const o=by[x.k]||(by[x.k]={n:0,c:0,s:0,t:0,d:new Set()});o.d.add(x.date);if(x.s[0]==='s')o.t+=x.v;x.old==null?o.n++:x.old===x.v?o.s++:o.c++});
   const nm=k=>esc(D.find(p=>p.k===k).n),dl=d=>`${+d.slice(8)} ${MON[+d.slice(5,7)-1]}`,ch=I.items.filter(x=>x.old!=null&&x.old!==x.v),todo=I.items.filter(x=>x.old!==x.v).length;
@@ -953,18 +970,22 @@ function impBox(){
   ${I.warn.length?`<p class="note"><b>خد بالك:</b> ${I.warn.slice(0,8).map(esc).join(' · ')}${I.warn.length>8?` · و${I.warn.length-8} كمان`:''}</p>`:''}
   <div class="ctl" style="margin:10px 0 0">${todo?`<button class="btn" type="button" data-xl="save">احفظ ${todo} خانة</button>`:'<span class="tn">مفيش أرقام جديدة تتحفظ.</span>'}<button class="btn l" type="button" data-xl="no" style="height:44px;color:#fff">إلغاء</button></div></div>`;
 }
+function dedSheets(wb,ks,em){const X=XLSXlib,nm=k=>D.find(p=>p.k===k).n,add=(name,H,L,w,z)=>{const n=H.length-1,ws=X.utils.aoa_to_sheet([H,...L]);z(ws,L);ws['!cols']=w.map(wch=>({wch}));X.utils.book_append_sheet(wb,ws,name)},N='#,##0.##';
+  add('خصومات الموظفين',['الصيدلية','الكود','الموظف',...DK.map(t=>DN[t]),'إجمالي الخصم'],ks.flatMap(k=>dedRows(k,em).map(o=>[nm(k),o.no,o.n||'من غير مسؤول',...DK.map(t=>o[t]),o.T])),[14,8,24,14,12,12,16,16],(ws,L)=>{const n=L.length;L.forEach((_,i)=>{ws['H'+(i+2)].f=`SUM(D${i+2}:G${i+2})`;['D','E','F','G','H'].forEach(c=>ws[c+(i+2)].z=N)});
+    ws['A'+(n+2)]={t:'s',v:'الإجمالي'};['D','E','F','G','H'].forEach((c,j)=>ws[c+(n+2)]=n?{t:'n',v:sum(L.map(x=>x[3+j])),f:`SUM(${c}2:${c}${n+1})`,z:N}:{t:'n',v:0});ws['!ref']=`A1:H${n+2}`});
+  add('تفاصيل الخصومات',['الصيدلية','الكود','الموظف','النوع','التاريخ','رقم الشيفت','القيمة'],ks.flatMap(k=>dedLines(k,em).map(l=>[nm(k),l.no,l.n||'من غير مسؤول',l.t==='v'?'سلفة':DN[l.t],Math.round(Date.UTC(2027,em,+l.dt.slice(8))/864e5)+25569,l.s==null?'':SNAME[l.s],l.v])),[14,8,24,16,12,12,12],(ws,L)=>L.forEach((_,i)=>{ws['E'+(i+2)].z='dd/mm/yyyy';ws['G'+(i+2)].z=N}))}
+function xlDed(ks){const X=XLSXlib,em=Store.ui().em??period().m,wb=X.utils.book_new();wb.Workbook={Views:[{RTL:true}]};dedSheets(wb,ks,em);X.writeFile(wb,`خصومات الموظفين ${MON[em]} 2027.xlsx`)}
 function xlExport(ks){
   const X=XLSXlib,em=Store.ui().em??period().m,wb=X.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
   ks.forEach(k=>{const p=D.find(x=>x.k===k),n=DAYS[em],ws={},N='#,##0',put=(c,r,o)=>{ws[X.utils.encode_cell({c,r})]=o};
-    ['التاريخ','اليوم','تارجت اليوم',...SNAME.map(x=>x+' (إجمالي)'),'إجمالي اليوم','من التارجت',...SNAME.flatMap(x=>[x+' عجز (-) أو زيادة (+)',x+' السبب']),'إجمالي العجز (-) أو الزيادة (+)',...SNAME.map(x=>x+' المسؤول'),...DX.map(x=>x[1])].forEach((t,c)=>put(c,0,{t:'s',v:t}));
+    ['التاريخ','اليوم','تارجت اليوم',...SNAME.map(x=>x+' (إجمالي)'),'إجمالي اليوم','من التارجت',...SNAME.flatMap(x=>[x+' عجز (-) أو زيادة (+)',x+' السبب']),'إجمالي العجز (-) أو الزيادة (+)',...SNAME.map(x=>x+' المسؤول')].forEach((t,c)=>put(c,0,{t:'s',v:t}));
     let A=0,T=0;const S3=[0,0,0];
     for(let d=1;d<=n;d++){const date=iso(em,d),e=Store.day(k,date)||{},R=d+1,t=p.dt[idx(date)],a=[0,1,2].reduce((x,s)=>x+(e['s'+s]||0),0);A+=a;T+=t;
       put(0,d,{t:'n',v:Math.round(Date.UTC(2027,em,d)/864e5)+25569,z:'dd/mm/yyyy'});put(1,d,{t:'s',v:DOW[new Date(2027,em,d).getDay()]});put(2,d,{t:'n',v:t,z:N});
-      [0,1,2].forEach(s=>{if(e['s'+s]!=null){put(3+s,d,{t:'n',v:e['s'+s],z:N});S3[s]+=e['s'+s]}if(e['x'+s])put(8+2*s,d,{t:'n',v:e['x'+s],z:N});if(e['r'+s])put(9+2*s,d,{t:'s',v:e['r'+s]});if(e['w'+s])put(15+s,d,{t:'s',v:wName(e['w'+s])})});put(14,d,{t:'n',v:sum(dfDay(e)),f:`I${R}+K${R}+M${R}`,z:N});DX.forEach(([f],i)=>{if(e[f])put(18+i,d,{t:'n',v:e[f],z:N})});
+      [0,1,2].forEach(s=>{if(e['s'+s]!=null){put(3+s,d,{t:'n',v:e['s'+s],z:N});S3[s]+=e['s'+s]}if(e['x'+s])put(8+2*s,d,{t:'n',v:e['x'+s],z:N});if(e['r'+s])put(9+2*s,d,{t:'s',v:e['r'+s]});if(e['w'+s])put(15+s,d,{t:'s',v:wName(e['w'+s])})});put(14,d,{t:'n',v:sum(dfDay(e)),f:`I${R}+K${R}+M${R}`,z:N});
       put(6,d,{t:'n',v:a,f:`SUM(D${R}:F${R})`,z:N});put(7,d,{t:'n',v:t?a/t:0,f:`IF(C${R}=0,0,G${R}/C${R})`,z:'0.0%'})}
     const r=n+1,q=c=>`SUM(${c}2:${c}${n+1})`;put(0,r,{t:'s',v:'الإجمالي'});[['C',2,T],['D',3,S3[0]],['E',4,S3[1]],['F',5,S3[2]],['G',6,A]].forEach(([c,i,v])=>put(i,r,{t:'n',v,f:q(c),z:N}));put(7,r,{t:'n',v:T?A/T:0,f:`IF(C${r+1}=0,0,G${r+1}/C${r+1})`,z:'0.0%'});
-    [0,1,2].forEach(s=>put(8+2*s,r,{t:'n',v:sum(dfSum(k,em,s)),f:q('IKM'[s]),z:N}));put(14,r,{t:'n',v:sum([0,1,2].flatMap(s=>dfSum(k,em,s))),f:q('O'),z:N});DX.forEach(([f],i)=>put(18+i,r,{t:'n',v:dxSum(k,em,f),f:q('ST'[i]),z:N}));ws['!ref']=`A1:T${r+1}`;ws['!cols']=[12,10,12,16,16,16,14,11,24,18,24,18,24,18,26,20,20,20,18,14].map(wch=>({wch}));X.utils.book_append_sheet(wb,ws,p.n)});
-  {const L=ks.flatMap(k=>crewShort(k,em).map(x=>[D.find(p=>p.k===k).n,x.no,x.n||'من غير مسؤول',Math.round(Date.UTC(2027,em,+x.dt.slice(8))/864e5)+25569,SNAME[x.s],x.r,x.v])),ws=X.utils.aoa_to_sheet([['الصيدلية','الكود','الموظف','التاريخ','رقم الشيفت','السبب','قيمة العجز'],...L,['الإجمالي',null,null,null,null,null,sum(L.map(x=>x[6]))]]);L.forEach((_,i)=>{ws['D'+(i+2)].z='dd/mm/yyyy'});if(L.length)ws['G'+(L.length+2)].f=`SUM(G2:G${L.length+1})`;ws['!cols']=[14,8,22,12,12,14,14].map(wch=>({wch}));X.utils.book_append_sheet(wb,ws,'عجز الموظفين')}
+    [0,1,2].forEach(s=>put(8+2*s,r,{t:'n',v:sum(dfSum(k,em,s)),f:q('IKM'[s]),z:N}));put(14,r,{t:'n',v:sum([0,1,2].flatMap(s=>dfSum(k,em,s))),f:q('O'),z:N});ws['!ref']=`A1:R${r+1}`;ws['!cols']=[12,10,12,16,16,16,14,11,24,18,24,18,24,18,26,20,20,20].map(wch=>({wch}));X.utils.book_append_sheet(wb,ws,p.n)});dedSheets(wb,ks,em);
   X.writeFile(wb,`تقفيل ${ks.length>1?'كل الصيدليات':D.find(x=>x.k===ks[0]).n} ${MON[em]} 2027.xlsx`);
 }
 /* a cell as a sales figure: null = empty, NaN = not a figure (never guessed) */
@@ -986,14 +1007,14 @@ function xlRead(wb,file){
   const who=t=>{const u=UNIT_NAMES.find(([k,re])=>k!=='cc'&&(re.test(t)||new RegExp(k,'i').test(t)));return u?u[0]:null};
   const RX=[/(شيفت|شفت|shift)\s*1|[أا]ول|صباح|morning/i,/(شيفت|شفت|shift)\s*2|تاني|ثاني|مسا|evening/i,/(شيفت|شفت|shift)\s*3|تالت|ثالث|سهر|ليل|night/i];
   wb.SheetNames.forEach(sn=>{const rows=X.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
-    for(let h=0;h<Math.min(rows.length,15);h++){const H=(rows[h]||[]).map(x=>String(x??'').trim()),EX=/عجز|زياد|سبب|مسؤول|مسئول|مديوني|سلف/,cg=[/مديوني/,/سلف/].map(re=>H.findIndex(x=>re.test(x))),cw=RX.map(re=>H.findIndex(x=>re.test(x)&&/مسؤول|مسئول/.test(x))),cs=RX.map(re=>H.findIndex(x=>re.test(x)&&!EX.test(x))),cx=RX.map(re=>H.findIndex(x=>re.test(x)&&/عجز|زياد/.test(x)&&!/سبب/.test(x))),cr=RX.map(re=>H.findIndex(x=>re.test(x)&&/سبب/.test(x)));if(cs.every(c=>c<0))continue;
+    for(let h=0;h<Math.min(rows.length,15);h++){const H=(rows[h]||[]).map(x=>String(x??'').trim()),EX=/عجز|زياد|سبب|مسؤول|مسئول/,cw=RX.map(re=>H.findIndex(x=>re.test(x)&&/مسؤول|مسئول/.test(x))),cs=RX.map(re=>H.findIndex(x=>re.test(x)&&!EX.test(x))),cx=RX.map(re=>H.findIndex(x=>re.test(x)&&/عجز|زياد/.test(x)&&!/سبب/.test(x))),cr=RX.map(re=>H.findIndex(x=>re.test(x)&&/سبب/.test(x)));if(cs.every(c=>c<0))continue;
       let cD=H.findIndex(x=>/تاريخ|date/i.test(x));if(cD<0)cD=H.findIndex(x=>/^(ال)?يوم$|^day$/i.test(x));const cB=H.findIndex(x=>/صيدلي|فرع|branch|pharmacy/i.test(x));if(cD<0)continue;head++;
       const sk=who(sn)||(wb.SheetNames.length===1?who(file)||accK():null);
-      rows.slice(h+1).forEach((R,i)=>{const at=`${sn} صف ${h+i+2}`,vs=[...cs.map(c=>c<0?null:xlNum(R[c])),...cx.map(c=>c<0?null:xlDiff(R[c])),...cr.map(c=>c<0||R[c]==null?null:String(R[c]).trim().slice(0,60)||null),...cw.map(c=>c<0||R[c]==null?null:String(R[c]).trim().slice(0,60)||null),...cg.map(c=>c<0?null:xlNum(R[c])||(Number.isNaN(xlNum(R[c]))?NaN:null))];if(vs.every(v=>v===null))return;
+      rows.slice(h+1).forEach((R,i)=>{const at=`${sn} صف ${h+i+2}`,vs=[...cs.map(c=>c<0?null:xlNum(R[c])),...cx.map(c=>c<0?null:xlDiff(R[c])),...cr.map(c=>c<0||R[c]==null?null:String(R[c]).trim().slice(0,60)||null),...cw.map(c=>c<0||R[c]==null?null:String(R[c]).trim().slice(0,60)||null)];if(vs.every(v=>v===null))return;
         if(/جمالي|مجموع|total/i.test(R.map(x=>typeof x==='string'?x:'').join(' ')))return;
         const dt=xlDate(R[cD],em);if(!dt){warn.push(`${at}: التاريخ مش واضح، اتساب`);return}if(dt[0]!==2027){year++;return}
         const k=cB>=0&&R[cB]!=null&&R[cB]!==''?who(String(R[cB])):sk;if(!k||!ENT.some(b=>b.k===k)){noBr++;return}
-        const date=iso(dt[1],dt[2]);vs.forEach((v,j)=>{if(v===null)return;const s=j>11?DX[j-12][0]:'sxrw'[j/3|0]+j%3;if(s[0]==='w'){const p=crew(k).find(p=>p.n===v),o=(Store.day(k,date)||{})[s];v=o&&wName(o)===v?o:(p?p.id:'')+'|'+v}const id=k+'|'+date+'|'+s;if(Number.isNaN(v)){warn.push(`${at}: ${fLab(s)} مش رقم صحيح، اتساب`);return}
+        const date=iso(dt[1],dt[2]);vs.forEach((v,j)=>{if(v===null)return;const s='sxrw'[j/3|0]+j%3;if(s[0]==='w'){const p=crew(k).find(p=>p.n===v),o=(Store.day(k,date)||{})[s];v=o&&wName(o)===v?o:(p?p.id:'')+'|'+v}const id=k+'|'+date+'|'+s;if(Number.isNaN(v)){warn.push(`${at}: ${fLab(s)} مش رقم صحيح، اتساب`);return}
           if(M.has(id)&&M.get(id)!==v){bad.add(id);return}M.set(id,v)})});
       break}});
   bad.forEach(id=>{const [k,date,s]=id.split('|');M.delete(id);warn.push(`${D.find(p=>p.k===k).n} ${date} ${fLab(s)}: مكتوب مرتين بشكل مختلف، اتساب`)});
@@ -1151,7 +1172,7 @@ function pharm(p){
   <div class="grid" style="margin-top:12px">
    <div class="t wide">${shiftCard(p,P)}</div>
    <div class="t wide">${yoyCard(p)}</div>
-   <div class="t wide">${entry(p,P)}</div>
+   <div class="t wide">${entry(p,P)}</div>${p.cc?'':dedBox(p,Store.ui().em??P.m)}
    <div class="t wide">${monthTable(p)}</div>
    <div class="t wide">${quarterInc(p)}</div>
    <div class="t wide">${lastYear(p)}</div>
@@ -1216,11 +1237,18 @@ let downAt=0;
 view.addEventListener('pointerdown',e=>{selAt=e.target.closest('select')?Date.now():0;downAt=e.target.closest('select,button,label')?Date.now():0});
 view.addEventListener('change',()=>{selAt=0},true);
 view.addEventListener('change',e=>{const el=e.target;if(el.dataset.x==null||num(el.value))return;const p=unit(),e0=Store.day(p.k,el.dataset.date)||{};['r','w'].forEach(f=>{if(e0[f+el.dataset.x]!=null)Store.setDay(p.k,el.dataset.date,f+el.dataset.x,null)});later()});
+view.addEventListener('click',e=>{const b=e.target.closest('[data-adv],[data-adx]');if(!b)return;const p=unit(),k=p.k,A=adOf(k),m=Store.ui().em??period().m;
+  if(b.dataset.adx){if(A.x!==b.dataset.adx)A.x=b.dataset.adx;else{const[dt,f]=A.x.split('|');A.x='';Store.setDay(k,dt,f,null)}clearTimeout(tm);render();return}
+  const say=t=>{A.msg=t;$id('ad-m').textContent=t},C=crew(k),q=C.find(q=>q.id===A.w),n=(q?q.n:C.length?'':A.w).replace(/\|/g,' ').replace(/\s+/g,' ').trim(),v=num(A.a);
+  if(!n)return say(C.length?'اختار الموظف':'اكتب اسم الموظف');if(!(v>0))return say('اكتب المبلغ');if(A.t==='v'&&!(+A.d>=1&&+A.d<=DAYS[m]))return say('اختار اليوم');
+  if(A.t==='v')Store.setDay(k,iso(m,+A.d),'v'+uid(),`${q?q.id:''}|${n}|${v}`);else setDebt(k,m,q?q.id:'n:'+n,n,v);
+  A.w=A.a='';A.msg=`اتسجلت ${A.t==='v'?'سلفة':'مديونية'} ${n}: ${f0(v)} ✓`;clearTimeout(tm);render('ad-w')});
 view.addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(!b)return;const p=unit(),[date,s]=b.dataset.sg.split('|'),g=-sgOf(p.k,date,s),v=(Store.day(p.k,date)||{})['x'+s];SG[p.k+date+s]=g;if(v)Store.setDay(p.k,date,'x'+s,g*Math.abs(v));clearTimeout(tm);render(`dx-${p.k}-${date}-${s}`)});
 view.addEventListener('input',e=>{
   const el=e.target,p=unit();if(!p||!me())return;
+  if(el.dataset.ad){const A=adOf(p.k);A[el.dataset.ad]=el.value;if(A.msg){A.msg='';$id('ad-m').textContent=''}if(el.dataset.ad==='t'){clearTimeout(tm);render('ad-t')}return}
+  if(el.dataset.md){setDebt(p.k,Store.ui().em??period().m,el.dataset.md,el.dataset.n,num(el.value));later();return}
   if(el.dataset.w!=null){const s=el.dataset.w,v=el.value.trim(),q=el.tagName==='SELECT'?v:v&&'|'+v;Store.setDay(p.k,el.dataset.date,'w'+s,q||null);el.classList.toggle('need',!v);later();return}
-  if(el.dataset.g){const f=el.dataset.g;Store.setDay(p.k,el.dataset.date,f,num(el.value)||null);const c=$id('dgt-'+f);if(c)c.textContent=f0(dxSum(p.k,+el.dataset.date.slice(5,7)-1,f));later();return}
   if(el.dataset.x!=null||el.dataset.r!=null){
     const date=el.dataset.date,s=el.dataset.x??el.dataset.r;
     if(el.dataset.r!=null)Store.setDay(p.k,date,'r'+s,el.value||null);
@@ -1260,7 +1288,7 @@ view.addEventListener('click',e=>{const b=e.target.closest('[data-xl]');if(!b)re
     UNDO=[];IMP.items.forEach(x=>{const now=(Store.day(x.k,x.date)||{})[x.s]??null;if(now===x.v)return;UNDO.push({...x,old:now});Store.setDay(x.k,x.date,x.s,x.v)});Store.flush();
     const l=IMP.items.map(x=>x.date).sort()[0];Store.setUi({em:+l.slice(5,7)-1,...(IMP.items.some(x=>x.k===accK())?{}:{ap:IMP.items[0].k})});XM=`اتسجل ${UNDO.length} خانة. <button class="btn l" type="button" data-xl="undo" style="height:34px;color:#fff">تراجع</button>`;IMP=null;render()}
   else if(a==='undo'&&UNDO){let n=0;UNDO.forEach(x=>{if(((Store.day(x.k,x.date)||{})[x.s]??null)===x.v){Store.setDay(x.k,x.date,x.s,x.old);n++}});Store.flush();UNDO=null;XM=`رجع ${n} خانة زي ما كان قبل الاستيراد.`;render()}
-  else if(a==='one'||a==='all')loadXlsx().then(()=>xlExport(a==='one'?[accK()]:ENT.map(b=>b.k))).catch(()=>{const m=$id('xlm');if(m)m.textContent='محصلش تصدير. جرّب تاني.'});
+  else if(a==='one'||a==='all'||a==='ded'){const ks=a==='one'?[accK()]:ENT.map(b=>b.k);ks.forEach(crew);Promise.all([loadXlsx(),...ks.map(k=>CREWP[k])]).then(()=>(a==='ded'?xlDed:xlExport)(ks)).catch(()=>{const m=$id('xlm');if(m)m.textContent='محصلش تصدير. جرّب تاني.'});}
 });
 view.addEventListener('change',e=>{if(e.target.id!=='xlf')return;const f=e.target.files?.[0];if(!f)return;$id('xlm').textContent='جاري القراءة…';UNDO=null;
   loadXlsx().then(X=>f.arrayBuffer().then(b=>{
