@@ -523,6 +523,7 @@ details.yd{margin-top:8px}details.yd summary{cursor:pointer;color:var(--tm);font
 tfoot td{font-weight:700;border-bottom:0}tfoot td.zero{color:#ff9c9c}
 .lk{border:0;background:none;color:#8fd3ff;font:600 13.5px Cairo,sans-serif;cursor:pointer;text-decoration:underline;padding:8px 6px}
 .seg small{display:block;font-weight:400;font-size:11.5px;line-height:1.2}#plan .seg button{height:52px;line-height:1.3}.seg{margin-bottom:8px}
+td input.tm{width:128px;font-size:15px;color-scheme:dark}
 .wr{white-space:normal;min-width:150px}[hidden]{display:none!important}
 </style><div id="tgroot" lang="ar" dir="rtl"><section class="screen"><div class="crumb">إدارة الصيدلية</div><div class="sub">بلان الأسبوع، والخصومات، والساعات الزيادة.</div>
 <div class="ctl" id="ctl"></div><p class="note" id="ld" role="status" style="margin:0 0 10px"></p>
@@ -556,6 +557,7 @@ let K=PH[0]&&PH[0][0],W=nowWeek(),M=W<'2027'?0:+W.slice(5,7)-1,STAFF={},PLAN={},
 const me=()=>String(parent.FB.USER.email()||'').toLowerCase(),stamp=()=>({by:me(),bn:ADM?'الأدمن':ME.n||me(),at:new Date().toISOString()});
 const staff=()=>Object.entries(STAFF).map(([id,p])=>({id,...p})).sort((a,b)=>(a.o||0)-(b.o||0)),active=()=>staff().filter(p=>!p.x);
 const nm=(id,r)=>esc((STAFF[id]||{}).n||r&&r.n||'موظف اتشال');
+const tm=t=>{const[h,m]=t.split(':');return`${+h%12||12}${m==='00'?'':':'+m} ${+h<12?'ص':'م'}`},hrs=p=>p.f&&p.t?`${tm(p.f)} – ${tm(p.t)}`:'';// the employee's own hours
 const cell=(w,e,d)=>((PLAN[w]||{}).c||{})[e]?.[d]||'',on=(v,s)=>v==='men'[s]||v.length===2&&v!=='lv'&&v.includes('men'[s]);
 const TX={},say=(id,t,bad)=>{TX[id]=[t||'',bad];const n=$(id);if(n){n.textContent=t||'';n.style.color=bad?'#FF9A8C':'#7fe3ab'}};
 function sub(){subs.forEach(f=>f&&f());subs=[];STAFF={};PLAN={};HR={};const k=K,w=(c,f)=>subs.push(S.watchAll(c,j=>{if(k===K){f(JSON.parse(j));draw()}},c=>{if(k===K)$('ld').textContent=c==='permission-denied'?'الشاشة دي لسه محتاجة نشر قواعد الحماية، أو مش من صلاحياتك.':'مش قادر أحمّل: '+c}));
@@ -569,7 +571,7 @@ function planBox(){
    <p class="note" style="margin-bottom:10px">${st}${ADM&&!inTime(W)?` <button class="lk" data-open>${x.open?'اقفله على المدير':'افتحه للمدير'}</button>`:''}${ADM&&!o?' · أنت كأدمن تقدر تعدّل عادي.':''}</p>`;
   if(!L.length)return head+`<p class="note">${CAN?'ابدأ بإضافة موظفين الفرع من آخر الصفحة، وبعدها الجدول هيظهر هنا.':'لسه مفيش بلان.'}</p>`;
   const prev=wid(wd(W)-7*DAY),canCopy=ed&&!had.length&&Object.values((PLAN[prev]||{}).c||{}).some(r=>Object.values(r).some(Boolean));
-  return head+`<div class="scroll"><table class="pl"><thead><tr><th class="name">الموظف</th>${DOW.map((d,i)=>`<th>${d}<br><span class="mut">${dm(wd(W)+i*DAY)}</span></th>`).join('')}</tr></thead><tbody>${L.map(p=>`<tr><td class="name">${esc(p.n)}<br><span class="mut">${esc(p.j||'')}</span></td>${DOW.map((d,i)=>{const v=cell(W,p.id,i);return ed?`<td><select class="ps v-${v||'z'}" data-e="${esc(p.id)}" data-d="${i}" aria-label="${esc(p.n)} ${d}">${V.map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${b}</option>`).join('')}</select></td>`:`<td><span class="pv v-${v||'z'}">${VN[v]||'—'}</span></td>`}).join('')}</tr>`).join('')}</tbody><tfoot id="cov">${cov(L)}</tfoot></table></div>
+  return head+`<div class="scroll"><table class="pl"><thead><tr><th class="name">الموظف</th>${DOW.map((d,i)=>`<th>${d}<br><span class="mut">${dm(wd(W)+i*DAY)}</span></th>`).join('')}</tr></thead><tbody>${L.map(p=>`<tr><td class="name">${esc(p.n)}<br><span class="mut">${esc(p.j||'')}${hrs(p)?'<br>'+hrs(p):''}</span></td>${DOW.map((d,i)=>{const v=cell(W,p.id,i);return ed?`<td><select class="ps v-${v||'z'}" data-e="${esc(p.id)}" data-d="${i}" aria-label="${esc(p.n)} ${d}">${V.map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${b}</option>`).join('')}</select></td>`:`<td><span class="pv v-${v||'z'}">${VN[v]||'—'}</span></td>`}).join('')}</tr>`).join('')}</tbody><tfoot id="cov">${cov(L)}</tfoot></table></div>
    <div class="ctl" style="margin:12px 0 0">${canCopy?'<button class="btn" data-copy>انسخ الأسبوع اللي فات</button>':''}<button class="btn" data-xp>تصدير الأسبوع Excel</button><span class="tn" ${said('pm')}</span></div>${x.bn?`<p class="note">آخر تعديل: ${esc(x.bn)}، ${new Date(x.at).toLocaleString('ar-EG-u-nu-latn',{day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})}</p>`:''}`;
 }
 const cov=L=>SH.map((n,s)=>`<tr><td class="name mut">${n}</td>${DOW.map((_,i)=>{const c=L.filter(p=>on(cell(W,p.id,i),s)).length;return`<td class="${c?'':'zero'}">${c||'فاضي'}</td>`}).join('')}</tr>`).join('');
@@ -601,8 +603,8 @@ function formBox(){
   <label style="flex:1 1 220px">السبب<input id="fw" list="why" maxlength="120" style="width:100%" value="${FX?`عجز كاشير، شيفت ${SN[FX.s]}`:''}"><datalist id="why">${WHY[t].map(x=>`<option value="${x}">`).join('')}</datalist></label>
   <button class="btn" data-add>سجّل</button></div><p class="note" ${said('fm')}</p>`;
 }
-const staffBox=()=>`<div class="tt">موظفين الفرع</div>${active().length?`<div class="scroll"><table><tbody>${active().map(p=>`<tr><td class="name">${esc(p.n)}</td><td class="mut">${esc(p.j||'')}</td><td><button class="lk" data-sx="${esc(p.id)}">شيل من الفرع</button></td></tr>`).join('')}</tbody></table></div>`:''}
-  <div class="ctl" style="margin:12px 0 0"><label>اسم الموظف<input id="sn" maxlength="60"></label><label>الوظيفة<select id="sj">${JOB.map(j=>`<option>${j}</option>`).join('')}</select></label><button class="btn" data-sadd>أضف</button></div><p class="note" ${said('sm','اللي يتشال من الفرع مش بيظهر في البلان الجديد، وخصوماته وبلانه القديم بيفضلوا.')}</p>`;
+const staffBox=()=>`<div class="tt">موظفين الفرع</div>${active().length?`<div class="scroll"><table><thead><tr><th class="name">الاسم</th><th>الوظيفة</th><th>من</th><th>إلى</th><th></th></tr></thead><tbody>${active().map(p=>`<tr><td class="name">${esc(p.n)}</td><td class="mut">${esc(p.j||'')}</td>${['f','t'].map(k=>`<td><input type="time" class="tm" data-st="${esc(p.id)}" data-k="${k}" aria-label="${esc(p.n)} ${k==='f'?'بداية':'نهاية'} الشيفت" value="${esc(p[k]||'')}"></td>`).join('')}<td><button class="lk" data-sx="${esc(p.id)}">شيل من الفرع</button></td></tr>`).join('')}</tbody></table></div>`:''}
+  <div class="ctl" style="margin:12px 0 0"><label>اسم الموظف<input id="sn" maxlength="60"></label><label>الوظيفة<select id="sj">${JOB.map(j=>`<option>${j}</option>`).join('')}</select></label><label>الشيفت من<input type="time" id="sf"></label><label>إلى<input type="time" id="st"></label><button class="btn" data-sadd>أضف</button></div><p class="note" ${said('sm','اللي يتشال من الفرع مش بيظهر في البلان الجديد، وخصوماته وبلانه القديم بيفضلوا.')}</p>`;
 const busy=()=>root.activeElement?.matches?.('#plan select')||Date.now()-selAt<15000;
 function draw(){
   $('ld').textContent='';if(busy())late=true;else{late=false;$('plan').innerHTML=planBox()}
@@ -618,6 +620,7 @@ root.addEventListener('change',e=>{const el=e.target;selAt=0;
   if(el.id==='k'){K=el.value;['pm','fm','sm'].forEach(i=>delete TX[i]);FX=null;sub();draw()}
   else if(el.id==='mo'){delete TX.pm;M=+el.value;const L=weeksOf(M);if(!L.includes(W))W=L[0];FX=null;$('form').innerHTML='';draw()}
   else if(el.id==='fv')$('fgw').hidden=el.value!=='g';
+  else if(el.dataset.st)S.merge(`salesStaff/${K}/p/${el.dataset.st}`,JSON.stringify({[el.dataset.k]:el.value})).then(()=>say('sm','اتحفظ ✓'),c=>say('sm',err(c),1));
   else if(el.dataset.e){const {e:p,d}=el.dataset,x=PLAN[W]=PLAN[W]||{},c=x.c=x.c||{};const was=cell(W,p,d);(c[p]=c[p]||{})[d]=el.value;el.className='ps v-'+(el.value||'z');$('cov').innerHTML=cov(staff().filter(q=>!q.x||c[q.id]));
     const w=W;say('pm','جاري الحفظ…');S.merge(`salesPlan/${K}/w/${w}`,JSON.stringify({c:{[p]:{[d]:el.value}},...stamp()})).then(()=>say('pm','اتحفظ ✓'),z=>{const q=((PLAN[w]||{}).c||{})[p];if(q)q[d]=was;say('pm',err(z),1);draw()})}
 });
@@ -636,14 +639,14 @@ root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b
     try{await S.set(`salesHr/${K}/i/${id}`,JSON.stringify(r));FX=null;M=+date.slice(5,7)-1;const L=weeksOf(M);if(!L.includes(W))W=L[0];frame();b.blur();$('form').innerHTML='';draw();say('fm',`اتسجل: ${r.n}، ${amt(r)}.`)}catch(c){b.disabled=false;bad(err(c))}}
   else if(has('rm')||has('sx')){if(!D.sure){D.sure=1;b.textContent='متأكد؟ دوس تاني';return}
     (has('rm')?S.del(`salesHr/${K}/i/${D.rm}`):S.merge(`salesStaff/${K}/p/${D.sx}`,JSON.stringify({x:true}))).catch(c=>alertMsg(err(c)))}
-  else if(has('sadd')){const n=$('sn').value.trim().replace(/\s+/g,' ');if(!n)return say('sm','اكتب اسم الموظف',1);const old=staff().find(p=>p.n===n);if(old&&!old.x)return say('sm','الاسم ده موجود في الفرع',1);
+  else if(has('sadd')){const n=$('sn').value.trim().replace(/\s+/g,' ');if(!n)return say('sm','اكتب اسم الموظف',1);const old=staff().find(p=>p.n===n);if(old&&!old.x)return say('sm','الاسم ده موجود في الفرع',1);const f=$('sf').value,t=$('st').value;if(!f||!t)return say('sm','اكتب بداية ونهاية الشيفت',1);if(f===t)return say('sm','بداية ونهاية الشيفت زي بعض',1);
     const id=old?old.id:Date.now().toString(36)+Math.random().toString(36).slice(2,5);b.disabled=true;
-    S.merge(`salesStaff/${K}/p/${id}`,JSON.stringify({n,j:$('sj').value,x:false,o:old?old.o||0:Date.now()})).then(()=>{delete TX.sm;$('team').innerHTML=staffBox();$('sn').focus()},c=>{b.disabled=false;say('sm',err(c),1)})}
+    S.merge(`salesStaff/${K}/p/${id}`,JSON.stringify({n,j:$('sj').value,f,t,x:false,o:old?old.o||0:Date.now()})).then(()=>{delete TX.sm;STAFF[id]={...STAFF[id],n,j:$('sj').value,f,t,x:false,o:old?old.o||0:Date.now()};$('team').innerHTML=staffBox();$('sn').focus()},c=>{b.disabled=false;say('sm',err(c),1)})}
   else if(has('xp')||has('xh'))book(has('xp'));
 });
 const alertMsg=t=>{$('ld').textContent=t;$('ld').scrollIntoView({block:'center'})};
 function book(plan){const X=window.XLSX,wb=X.utils.book_new(),n=PH.find(p=>p[0]===K)[1],add=(a,s,w)=>{const ws=X.utils.aoa_to_sheet(a);ws['!cols']=w.map(wch=>({wch}));X.utils.book_append_sheet(wb,ws,s)};wb.Workbook={Views:[{RTL:true}]};
-  if(plan){const L=staff().filter(p=>!p.x||((PLAN[W]||{}).c||{})[p.id]);add([['الموظف','الوظيفة',...DOW.map((d,i)=>`${d} ${dm(wd(W)+i*DAY)}`)],...L.map(p=>[p.n,p.j||'',...DOW.map((_,i)=>cell(W,p.id,i)?VN[cell(W,p.id,i)]:'')]),...SH.map((s,j)=>[`عدد ${s}`,'',...DOW.map((_,i)=>L.filter(p=>on(cell(W,p.id,i),j)).length)])],'البلان',[24,14,...DOW.map(()=>18)]);X.writeFile(wb,`بلان ${n} ${dm(wd(W))}.xlsx`);return}
+  if(plan){const L=staff().filter(p=>!p.x||((PLAN[W]||{}).c||{})[p.id]);add([['الموظف','الوظيفة','الشيفت من – إلى',...DOW.map((d,i)=>`${d} ${dm(wd(W)+i*DAY)}`)],...L.map(p=>[p.n,p.j||'',hrs(p),...DOW.map((_,i)=>cell(W,p.id,i)?VN[cell(W,p.id,i)]:'')]),...SH.map((s,j)=>[`عدد ${s}`,'','',...DOW.map((_,i)=>L.filter(p=>on(cell(W,p.id,i),j)).length)])],'البلان',[24,14,18,...DOW.map(()=>18)]);X.writeFile(wb,`بلان ${n} ${dm(wd(W))}.xlsx`);return}
   const A=items('d'),B=items('o'),N=r=>(STAFF[r.e]||{}).n||r.n,s=(L,f)=>L.filter(f).reduce((a,r)=>a+r.v,0),ids=[...new Set([...A,...B].map(r=>r.e))];
   add([['الموظف','خصم بالأيام','خصم بالجنيه','ساعات زيادة'],...ids.map(e=>[N([...A,...B].find(r=>r.e===e)),s(A,r=>r.e===e&&r.u!=='g'),s(A,r=>r.e===e&&r.u==='g'),s(B,r=>r.e===e)])],'الإجمالي',[26,14,14,14]);
   add([['التاريخ','الموظف','أيام','جنيه','السبب','سجّلها'],...A.map(r=>[r.date,N(r),r.u==='g'?'':r.v,r.u==='g'?r.v:'',r.why,r.bn])],'الخصومات',[12,26,8,10,40,18]);

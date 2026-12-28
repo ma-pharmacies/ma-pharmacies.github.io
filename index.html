@@ -243,10 +243,10 @@ body.a-set:not(.x-setup) .pick,body.a-set:not(.x-setup) #status,body.a-sales #br
       <p style="margin:12px 0 6px"><label class="ck" style="color:var(--ink)"><input type="checkbox" id="uAdm"> <b>أدمن</b> <small>يشوف ويعدّل كل حاجة: المشتريات والمبيعات والمرتبات والإعدادات</small></label></p>
       <div class="grid2" id="uPerm">
         <div class="perm" id="pB"><h3><label class="ck"><input type="checkbox" id="bOn"> المشتريات</label></h3><div class="in">
-          <small>الطلب اليومي ورفع الشيت والتحويلات</small>
+          <label class="f">بيدخل على إيه<select id="bRole"><option value="buy">المشتريات: الطلب اليومي ورفع الشيت والتحويلات</option><option value="man">مدير الفرع: يشوف المطلوب والمحوّل ويضيف صنف مانوال بس</option></select></label>
           <label class="f">القسم<select id="bDept"><option value="med">أدوية</option><option value="cos">مستحضرات</option><option value="all">الاتنين</option></select></label>
           <div><small>الفروع اللي بيعمل لها طلبية</small><div class="cks" id="bBr"></div></div>
-          <label class="ck"><input type="checkbox" id="bDel"> يمسح الشيتات اللي رفعها</label></div></div>
+          <label class="ck" id="bDelW"><input type="checkbox" id="bDel"> يمسح الشيتات اللي رفعها</label></div></div>
         <div class="perm" id="pS"><h3><label class="ck"><input type="checkbox" id="sOn"> المبيعات</label></h3><div class="in">
           <label class="f">بيدخل على إيه<select id="sRole"><option value="view">يشوف المبيعات والتارجت</option><option value="acc">المحاسب: يسجل البيع اليومي بس</option><option value="ccm">الكول سنتر: يشوف الكول سنتر ويسجل التوصيل</option></select></label>
           <div id="sBrW"><small>الفروع</small><div class="cks" id="sBr"></div></div>
@@ -321,7 +321,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=21';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=22';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
@@ -380,7 +380,7 @@ const DEF={run:10,reg:7,rare:5,over:14,runMin:10,regMin:1,rareMin:3,bigN:3,bigRe
 const DEPT={med:'أدوية',cos:'مستحضرات',sup:'مستلزمات',unk:'غير محدد',all:'أدوية ومستحضرات'};
 const CLS={run:['راننج','t-run'],fast:['عادي سريع','t-fast'],reg:['عادي','t-reg'],rare:['نادر','t-rare'],req:['حسب الطلب','t-req'],dead:['راكد','t-dead'],new:['جديد','t-new']};
 const CH=1200; // items per stored chunk
-let db=null,user=null,me=null,OWNER=true,FULL=true,LOCK=null,CANDEL=true;
+let db=null,user=null,me=null,OWNER=true,FULL=true,LOCK=null,CANDEL=true,MAN=false;// MAN = a pharmacy manager: sees the order and can only add an item by hand (the rules enforce it)
 let BR=[],B=null,ITEMS=new Map(),BAL=new Map(),DAYS=[],CHK={},CHKY={},unsubChk=null,LD={},PD={},CHKD={},CHKYD={},MYNAME='';
 const S={tab:'order',dept:(()=>{try{return localStorage.getItem('ord-dept')||'all';}catch(e){return'all';}})(),cls:'all',show:{o:300,d:300,v:300}};
 
@@ -559,9 +559,9 @@ function applyOrderScope(after){CARRY=new Map();const chk=Object.assign({},MON.d
     d.m.forEach((v,c)=>{const r=RM.get(String(c));if(!(v>0)||!r||grp(r.it)!==g||CARRY.has(String(c)))return;const b=d.bal&&d.bal.has(c)?d.bal.get(c):r.bal;
       if(r.t>b+1e-9&&!ticked(c,d.date))CARRY.set(String(c),d.date);});}));
   // items the admin added to the order by hand stay in it until someone ticks them
-  const FRC=new Map((B?.force||[]).map(x=>[String(x[0]),x[1]]));
+  const FRC=new Map((B?.force||[]).map(x=>[String(x[0]),x[1]])),FBY=new Map((B?.force||[]).map(x=>[String(x[0]),x[2]]));
   ROWS.forEach(r=>{const k=String(r.it.code);r.carry=null;r.forced=false;if(r.need<=0)return;if(SOLD.has(r.it.code))return;if(CARRY.has(k)){r.carry=CARRY.get(k);return;}
-    if(FRC.has(k)&&!ticked(r.it.code,FRC.get(k))){r.forced=true;return;}r.need=0;});}
+    if(FRC.has(k)&&!ticked(r.it.code,FRC.get(k))){r.forced=FBY.get(k)||true;return;}r.need=0;});}
 function deptBar(id,key){if(LOCK){$(id).innerHTML=`<span class="chip on">${DEPT[LOCK]}</span>`;return;}const cnt={all:0};ROWS.forEach(r=>{cnt.all++;cnt[r.it.dept]=(cnt[r.it.dept]||0)+1;});
   $(id).innerHTML=['all','med','cos','sup','unk'].filter(k=>k==='all'||cnt[k]).map(k=>`<button class="chip ${S.dept===k?'on':''}" data-d="${k}">${k==='all'?'كل الأقسام':DEPT[k]}</button>`).join('');
   $(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{S.dept=b.dataset.d;if(!FULL)try{localStorage.setItem('ord-dept',S.dept);}catch(e){}render();});}
@@ -576,7 +576,8 @@ function mergeChk(){const pick=(src,days)=>{const o={};['med','cos'].forEach(g=>
 function yInfo(){if(!B?.lastDay)return null;const sold=new Map(),pb=new Map(),ps=new Map();
   ['med','cos'].forEach(g=>{const on=d=>!d.h&&(d.dept===g||d.dept==='all');DAYS.filter(d=>on(d)&&d.date===LD[g]).forEach(d=>d.m.forEach((v,c)=>sold.set(c,(sold.get(c)||0)+v)));DAYS.filter(d=>on(d)&&d.date===PD[g]).forEach(d=>{d.bal&&d.bal.forEach((v,c)=>pb.set(c,v));d.m.forEach((v,c)=>ps.set(c,(ps.get(c)||0)+v));});});return{sold,pb,ps};}
 // ordered on the previous sheet of its department, and this sheet shows the very same sale and balance for it as that sheet (nothing came in since): any change means stock moved, so no tag
-const cTag=r=>r.forced?' <span class="tag t-new">مضاف يدوي</span>':r.carry?` <span class="tag t-yest" title="ظهر في طلب يوم ${r.carry} ومحدش علّم عليه">من ${+r.carry.slice(8)}/${+r.carry.slice(5,7)}</span>`:'';
+const fDel=(r,k)=>r.forced&&!k&&(FULL||MAN&&r.forced===MYNAME)?` <button class="btn sec" data-fdel="${esc(r.it.code)}" style="height:30px;padding:0 10px;font-size:13px">شيل</button>`:'';
+const cTag=r=>r.forced?` <span class="tag t-new">مضاف يدوي${r.forced!==true?' · '+esc(r.forced):''}</span>`:r.carry?` <span class="tag t-yest" title="ظهر في طلب يوم ${r.carry} ومحدش علّم عليه">من ${+r.carry.slice(8)}/${+r.carry.slice(5,7)}</span>`:'';
 function yTag(r,k,Y){const y=CHKY[r.it.code];if(!y||k||!Y)return'';const c=r.it.code,sd=Y.sold.get(c)||0;if(sd<=0||!Y.pb.has(c))return'';if(Math.abs(sd-(Y.ps.get(c)||0))>1e-9||Math.abs(r.bal-Y.pb.get(c))>1e-9)return'';return'<span class="tag t-yest">اتطلب امبارح ولسه موصلش</span>';}
 // per sheet day and department: items in that day's sheet, how many needed ordering then, how many got ✓, and which were left
 function renderDayRep(){const box=$('oRep');if(!FULL||!B){box.hidden=true;return;}const ms=(B.lastDay||today()).slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);
@@ -589,14 +590,29 @@ function renderDayRep(){const box=$('oRep');if(!FULL||!B){box.hidden=true;return
     out.push({date:d.date,g,up,need,done,left});}));
   out.sort((a,b)=>b.date.localeCompare(a.date)||a.g.localeCompare(b.g));box.hidden=!out.length;
   $('oRepB').innerHTML=`<table><thead><tr><th>اليوم</th><th>القسم</th><th class="n">اترفع في الشيت</th><th class="n">كان محتاج يتطلب</th><th class="n">اتطلب ✓</th><th class="n">ما اتطلبش</th><th></th></tr></thead><tbody>${out.map(x=>`<tr><td>${x.date}</td><td>${DEPT[x.g]}</td><td class="n">${nf0.format(x.up)}</td><td class="n">${nf0.format(x.need)}</td><td class="n" style="color:var(--green)">${nf0.format(x.done)}</td><td class="n" style="color:${x.left.length?'var(--red)':'inherit'}">${nf0.format(x.left.length)}</td><td>${x.left.length?`<details><summary>الأصناف</summary><small>${x.left.map(esc).join('، ')}</small></details>`:''}</td></tr>`).join('')}</tbody></table>`;}
+// the list is read again before it is saved, so two people adding at once don't drop each other's items
+const freshForce=async()=>((await brRef(B.id).get()).data()||{}).force||[];
+$('oTbl').addEventListener('click',async e=>{const b=e.target.closest('[data-fdel]');if(!b)return;b.disabled=true;try{const F=(await freshForce()).filter(x=>String(x[0])!==b.dataset.fdel);await brRef(B.id).update({force:F});B.force=F;$('oAddM').className='msg ok';$('oAddM').textContent='اتشال من الطلب';render();}catch(x){b.disabled=false;$('oAddM').className='msg err';$('oAddM').textContent=x.message;}});
+$('oAdd').oninput=()=>{const q=$('oAdd').value.trim().toLowerCase();if(q.length<2||/^\d+$/.test(q))return;$('oAddL').innerHTML=ROWS.filter(r=>r.it.name.toLowerCase().includes(q)).slice(0,30).map(x=>`<option value="${esc(x.it.code)}">${esc(x.it.name)}</option>`).join('');};
 async function forceAdd(){const q=$('oAdd').value.trim().toLowerCase(),m=$('oAddM');if(!q||!B)return;
   const L=ROWS.filter(r=>String(r.it.code)===q||r.it.name.toLowerCase().includes(q));const r=L.find(x=>String(x.it.code)===q)||L[0];
   if(!r){m.className='msg err';m.textContent='مش لاقي الصنف';return;}if(L.length>1&&String(r.it.code)!==q&&!L.every(x=>x===r)){$('oAddL').innerHTML=L.slice(0,20).map(x=>`<option value="${esc(x.it.code)}">${esc(x.it.name)}</option>`).join('');m.className='msg err';m.textContent=`فيه ${L.length} صنف بالاسم ده، اختار الكود من القايمة`;return;}
+  if(CHK[r.it.code]){m.className='msg err';m.textContent=`${r.it.name}: اتطلب خلاص`;return;}if(r.tr&&!r.tr.done){m.className='msg err';m.textContent=`${r.it.name}: موجود في المحوّل من ${r.tr.name||'فرع تاني'}`;return;}if(r.need>0){m.className='msg err';m.textContent=`${r.it.name}: موجود في الطلب بالفعل`;return;}
   const tgt=(r.t||0),bal=r.bal||0;if(tgt<=bal+1e-9){m.className='msg err';m.textContent=`${r.it.name}: رصيده (${fq(bal)}) مغطي المطلوب (${fq(tgt)})، فمفيش حاجة تتطلب`;return;}
-  const day=dayOf(r.it.code)||today();const F=(B.force||[]).filter(x=>String(x[0])!==String(r.it.code)).concat([[r.it.code,day]]).slice(-200);
+  const day=dayOf(r.it.code)||today();const F=(await freshForce()).filter(x=>String(x[0])!==String(r.it.code)).concat([[r.it.code,day,MYNAME||'']]).slice(-200);
   await brRef(B.id).update({force:F});B.force=F;$('oAdd').value='';m.className='msg ok';m.textContent=`اتضاف ${r.it.name} للطلب`;render();}
 $('oAddB').onclick=()=>forceAdd().catch(e=>{$('oAddM').className='msg err';$('oAddM').textContent=e.message;});
-function renderOrder(){renderDayRep();$('oAddBar').hidden=!FULL;{const n=TRX.filter(r=>inDept(r)&&!r.tr.done).length,el=$('oTr');el.hidden=!n;if(n)el.innerHTML=`🔁 <b>${nf0.format(n)} صنف</b> موجودين راكد أو زيادة في فرع تاني، فاتشالوا من الطلب واتنقلوا لتاب <a href="#" id="oTrGo">«التحويلات»</a>.`;const g=$('oTrGo');if(g)g.onclick=e=>{e.preventDefault();S.tab='tr';showTab();};}const Y=yInfo();
+// a pharmacy manager only reads: what is not ordered yet, what was ordered, and what comes from another branch
+function renderMan(L,q,Y,ST){const T=TRX.filter(r=>inDept(r)),G={left:L.filter(r=>!CHK[r.it.code]),done:L.filter(r=>CHK[r.it.code]),tr:T};if(!G[S.mv])S.mv='left';
+  ['oCopy','oXls'].forEach(i=>$(i).hidden=true);$('oHide').closest('label').hidden=true;$('oCls').hidden=false;
+  $('oCls').innerHTML=[['left','لسه ما اتطلبش'],['done','اتطلب'],['tr','المحوّل من فرع تاني']].map(([k,n])=>`<button class="chip ${S.mv===k?'on':''}" data-mv="${k}">${n} (${nf0.format(G[k].length)})</button>`).join('');
+  $('oCls').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.mv=b.dataset.mv;S.show.o=400;render();});
+  const V=G[S.mv].filter(r=>matchQ(r,q)).sort((a,b)=>S.mv==='tr'?(!!a.tr.done)-(!!b.tr.done)||a.tr.name.localeCompare(b.tr.name,'ar'):0||a.it.name.localeCompare(b.it.name)),sh=S.show.o,E=q?'مفيش صنف بالاسم ده هنا':S.mv==='tr'?'مفيش أصناف محوّلة':!ST.med&&!ST.cos?'الطلب فاضي لحد ما المشتريات ترفع شيت النهارده':S.mv==='done'?'لسه مفيش حاجة اتطلبت':'كل حاجة اتطلبت';
+  $('oTbl').innerHTML=(S.mv==='tr'?'<thead><tr><th>الصنف</th><th>من فرع</th><th class="n">الكمية</th><th>الحالة</th></tr></thead><tbody>':'<thead><tr><th>الصنف</th><th class="n">الكمية</th></tr></thead><tbody>')+
+    (V.slice(0,sh).map(r=>S.mv==='tr'?`<tr><td class="nm">${esc(r.it.name)}</td><td>${esc(r.tr.name||'')}</td><td class="n q">${fq(r.tr.q)}</td><td>${r.tr.done?'<span class="tag t-reg">اتحوّل ✓</span>':'<span class="tag t-yest">لسه ما اتحوّلش</span>'}</td></tr>`
+      :`<tr><td class="nm">${esc(r.it.name)}${yTag(r,CHK[r.it.code],Y)?' '+yTag(r,CHK[r.it.code],Y):''}${cTag(r)}${fDel(r,CHK[r.it.code])}</td><td class="n q">${fq(S.mv==='done'?CHK[r.it.code].q||r.need:r.need)}</td></tr>`).join('')||`<tr><td colspan="4" class="empty">${E}</td></tr>`)+'</tbody>';
+  $('oMore').hidden=V.length<=sh;$('oMore').onclick=()=>{S.show.o+=400;render();};}
+function renderOrder(){renderDayRep();$('oAddBar').hidden=!FULL&&!MAN;{const n=TRX.filter(r=>inDept(r)&&!r.tr.done).length,el=$('oTr');el.hidden=!n||MAN;if(n)el.innerHTML=`🔁 <b>${nf0.format(n)} صنف</b> موجودين راكد أو زيادة في فرع تاني، فاتشالوا من الطلب واتنقلوا لتاب <a href="#" id="oTrGo">«التحويلات»</a>.`;const g=$('oTrGo');if(g)g.onclick=e=>{e.preventDefault();S.tab='tr';showTab();};}const Y=yInfo();
   const q=$('oQ').value.trim().toLowerCase(),hide=$('oHide').checked;const ST=started();
   let L=ROWS.filter(r=>r.need>0&&inDept(r)&&inOrder(r,ST));
   const byC={};L.forEach(r=>byC[r.c]=(byC[r.c]||0)+1);
@@ -610,9 +626,10 @@ function renderOrder(){renderDayRep();$('oAddBar').hidden=!FULL;{const n=TRX.fil
   const val=L.reduce((s,r)=>s+r.need*(r.it.cost||r.it.price*.73),0);
   $('oK').innerHTML=`<div class="kpi"><b>${nf0.format(L.length)}</b><span>إجمالي طلب النهارده</span></div><div class="kpi"><b>${nf0.format(L.length-done)}</b><span>لسه متطلبش</span></div><div class="kpi"><b style="color:var(--green)">${nf0.format(done)}</b><span>اتطلب النهارده ✓</span></div>`+(FULL?`<div class="kpi"><b>${nf0.format(val)}</b><span>قيمة الطلب التقريبية (تكلفة)</span></div>`:'');
   $('oT').textContent=B?`الطلب اليومي · ${B.name}${B.lastDay?' · شيت '+(LD.med===LD.cos?LD.med:[LD.med&&'أدوية '+LD.med,LD.cos&&'مستحضرات '+LD.cos].filter(Boolean).join(' · ')):''}`:'الطلب اليومي';
-  $('oP').textContent=!B?'':!ST.med&&!ST.cos?'لسه مفيش شيت يومي اترفع بعد رفع المخزون.':`المطلوب ثابت للشهر (اتحدد ${B.refAt||B.setupAt||''}). بيطلع بس الأصناف اللي اتباعت في آخر شيت بيع لقسمها، والكمية = المطلوب − الرصيد في آخر شيت. علّم ✓ على الصنف لما يتطلب، واللي متعلّمش عليه بيفضل لطلب بكرة.`+(!ST.med?' (الأدوية هتظهر أول ما شيت الأدوية يترفع)':!ST.cos?' (المستحضرات هتظهر أول ما شيت المستحضرات يترفع)':'');
+  $('oP').textContent=!B?'':!ST.med&&!ST.cos?'لسه مفيش شيت يومي اترفع بعد رفع المخزون.':`المطلوب ثابت للشهر (اتحدد ${B.refAt||B.setupAt||''}). بيطلع بس الأصناف اللي اتباعت في آخر شيت بيع لقسمها، والكمية = المطلوب − الرصيد في آخر شيت. ${MAN?'لو محتاج صنف مش ظاهر، ضيفه من الخانة اللي فوق.':'علّم ✓ على الصنف لما يتطلب، واللي متعلّمش عليه بيفضل لطلب بكرة.'}`+(!ST.med?' (الأدوية هتظهر أول ما شيت الأدوية يترفع)':!ST.cos?' (المستحضرات هتظهر أول ما شيت المستحضرات يترفع)':'');
   const sh=S.show.o;
   // purchasing sees only the item, its average monthly sales and the quantity to order
+  if(MAN){renderMan(L,q,Y,ST);return;}
   if(!FULL){$('oTbl').innerHTML=`<thead><tr><th>✓</th><th>الصنف</th><th class="n">المطلوب</th></tr></thead><tbody>`+
     (V.slice(0,sh).map(r=>{const k=CHK[r.it.code],y=CHKY[r.it.code];return`<tr class="${k?'done':''}"><td class="tick"><input type="checkbox" data-code="${esc(r.it.code)}" data-q="${r.need}" ${k?'checked':''} aria-label="اتطلب"></td>
       <td class="nm">${esc(r.it.name)}${yTag(r,k,Y)?' '+yTag(r,k,Y):''}${cTag(r)}</td><td class="n q">${fq(r.need)}</td></tr>`;}).join('')||`<tr><td colspan="3" class="empty">${!B?'مفيش فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب'}</td></tr>`)+'</tbody>';
@@ -621,12 +638,12 @@ function renderOrder(){renderDayRep();$('oAddBar').hidden=!FULL;{const n=TRX.fil
     (V.slice(0,sh).map(r=>{const k=CHK[r.it.code],y=CHKY[r.it.code];return`<tr class="${k?'done':''}"><td class="tick"><input type="checkbox" data-code="${esc(r.it.code)}" data-q="${r.need}" ${k?'checked':''} aria-label="اتطلب"></td>
       <td class="nm">${esc(r.it.name)} <small style="color:var(--mut)">${esc(r.it.code)}</small></td><td>${DEPT[r.it.dept]||''}</td><td><span class="tag ${CLS[r.c][1]}">${CLS[r.c][0]}</span></td>
       <td class="n">${nf1.format(r.it.avg*30.4)}</td><td class="n">${r.big?nf1.format(r.big):'–'}</td><td class="n">${nf1.format(r.t)}${r.bigUsed?' <span class="tag t-new" title="المطلوب = أكبر بيعة">أكبر بيعة</span>':''}</td><td class="n">${nf1.format(r.bal)}</td><td class="n q">${fq(r.need)}</td>
-      <td>${yTag(r,k,Y)}${cTag(r)}${r.live==='rare'?' <span class="tag t-rare" title="اتباع مرتين الشهر ده أو في آخر شهرين ورا بعض">اتحول نادر</span>':r.live?' <span class="tag t-reg" title="اتباع منه علبتين الشهر ده أو علبة كل شهر في آخر شهرين">اتحول عادي</span>':''}${r.man?' <span class="tag t-new">يدوي</span>':''}</td></tr>`;}).join('')||`<tr><td colspan="10" class="empty">${!B?'اختار فرع أو ضيف فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب هنا'}</td></tr>`)+'</tbody>';
+      <td>${yTag(r,k,Y)}${cTag(r)}${fDel(r,k)}${r.live==='rare'?' <span class="tag t-rare" title="اتباع مرتين الشهر ده أو في آخر شهرين ورا بعض">اتحول نادر</span>':r.live?' <span class="tag t-reg" title="اتباع منه علبتين الشهر ده أو علبة كل شهر في آخر شهرين">اتحول عادي</span>':''}${r.man?' <span class="tag t-new">يدوي</span>':''}</td></tr>`;}).join('')||`<tr><td colspan="10" class="empty">${!B?'اختار فرع أو ضيف فرع':!ST.med&&!ST.cos?'الطلب فاضي لحد ما يترفع أول شيت مبيعات يومي. ارفعه من «رفع الشيت اليومي» والطلب هيطلع هنا.':'مفيش أصناف محتاجة تتطلب هنا'}</td></tr>`)+'</tbody>';
   $('oMore').hidden=V.length<=sh;$('oMore').onclick=()=>{S.show.o+=400;render();};
   $('oTbl').querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>toggle(cb));
 }
 let wq=Promise.resolve();
-function toggle(cb){const code=cb.dataset.code,on=cb.checked;if(!B?.lastDay){cb.checked=!on;$('oMsg').className='msg err';$('oMsg').textContent='ارفع شيت يومي الأول';return;}
+function toggle(cb){if(MAN){cb.checked=!cb.checked;return;}const code=cb.dataset.code,on=cb.checked;if(!B?.lastDay){cb.checked=!on;$('oMsg').className='msg err';$('oMsg').textContent='ارفع شيت يومي الأول';return;}
   const old=!!cb.dataset.day,day=cb.dataset.day||dayOf(code),ref=brRef(B.id).collection('checks').doc(day);const prevState=CHK[code];
   const ent={q:+cb.dataset.q,u:me,n:MYNAME,t:Date.now()};if(cb.dataset.tr){ent.tr=cb.dataset.tr;ent.trn=cb.dataset.trn||'';ent.why=cb.dataset.why||'';}
   if(old){if(!on){const o=Object.assign({},CHKOLD[day]||{});delete o[code];CHKOLD[day]=o;PEND.delete(String(code));}}
@@ -1026,11 +1043,11 @@ const cks=(el,L,pre)=>{el.innerHTML=`<label class="ck"><input type="checkbox" va
 const pick=el=>{const v=[...el.querySelectorAll('input:checked')].filter(i=>!i.closest('label').hidden).map(i=>i.value);return v.includes('*')?null:v;};// null = every branch
 const setPick=(el,L)=>el.querySelectorAll('input').forEach(i=>i.checked=L?L.includes(i.value):i.value==='*');
 function permUI(){const a=$('uAdm').checked;$('uPerm').hidden=a;[['bOn','pB'],['sOn','pS']].forEach(([c,b])=>{$(b).classList.toggle('off',!$(c).checked);$(b).querySelector('.in').hidden=!$(c).checked;});
-  const ro=$('sRole').value;$('sBrW').hidden=ro==='ccm';$('sPayW').hidden=ro==='acc';$('sMgrW').hidden=ro!=='view';// closings are typed for the five pharmacies only
+  const ro=$('sRole').value;$('sBrW').hidden=ro==='ccm';$('sPayW').hidden=ro==='acc';$('sMgrW').hidden=ro!=='view';$('bDelW').hidden=$('bRole').value==='man';// closings are typed for the five pharmacies only
   $('sBr').querySelectorAll('[value=cc],[value=basiouny]').forEach(i=>i.closest('label').hidden=ro==='acc');}
-['uAdm','bOn','sOn','sRole'].forEach(id=>$(id).onchange=permUI);
+['uAdm','bOn','sOn','sRole'].forEach(id=>$(id).onchange=permUI);$('bRole').onchange=()=>{if($('bRole').value==='man')$('bDept').value='all';permUI();};
 function editUser(u){UE=u;const a=u&&u.a,s=u&&u.s;$('uT').textContent=u?'تعديل صلاحيات '+(u.name||u.login):'إضافة مستخدم';$('uName').value=u?u.name:'';$('uLog').value=u?u.login:'';$('uLog').disabled=!!u;$('uPw').value='';$('uPwL').hidden=!!u;
-  $('uAdm').checked=!!(a&&a.role==='admin');$('bOn').checked=!!(a&&a.role!=='admin');$('sOn').checked=!!s;$('bDept').value=a&&a.dept||'med';$('bDel').checked=!!(a&&a.del);setPick($('bBr'),a&&a.br||null);
+  $('uAdm').checked=!!(a&&a.role==='admin');$('bOn').checked=!!(a&&a.role!=='admin');$('sOn').checked=!!s;$('bDept').value=a&&a.dept||'med';$('bDel').checked=!!(a&&a.del);$('bRole').value=a&&a.man?'man':'buy';setPick($('bBr'),a&&a.br||null);
   $('sRole').value=s?s.role:'view';setPick($('sBr'),s&&!s.all?s.br:null);$('sPay').checked=!!(s&&s.pay);$('sMgr').checked=!!(s&&s.adm);$('uSaveB').textContent=u?'حفظ الصلاحيات':'إضافة';$('uNo').hidden=!u;permUI();}
 async function renderUsers(force){if(!FULL)return;if(!UL||force){
     try{const [A,Z]=(await Promise.all([FB.S.list('access'),FB.S.list('salesAccess')])).map(x=>JSON.parse(x));const m=new Map();A.forEach(a=>m.set(a.id,{id:a.id,name:a.name||'',login:a.login||a.id,a}));Z.forEach(z=>{const u=m.get(z.id)||{id:z.id,name:z.name||'',login:z.login||z.id};u.s=z;m.set(z.id,u);});UL=[...m.values()].sort((x,y)=>x.name.localeCompare(y.name,'ar'));}
@@ -1038,7 +1055,7 @@ async function renderUsers(force){if(!FULL)return;if(!UL||force){
     UBR=-1;UE=null;}
   if(UBR!==BR.length){UBR=BR.length;cks($('bBr'),BR.map(b=>[b.id,b.name]),'b');cks($('sBr'),SB,'s');editUser(UE);}// the store list can arrive after the users
   const names=(L,all)=>L?L.map(k=>(all.find(x=>x[0]===k)||[k,k])[1]).join('، ')||'مفيش':'كل الفروع',pb=BR.map(b=>[b.id,b.name]);
-  const buy=a=>!a?'—':a.role==='admin'?'كل حاجة':`${a.dept==='all'?'أدوية ومستحضرات':DEPT[a.dept]||''} · ${names(a.br,pb)}`;
+  const buy=a=>!a?'—':a.role==='admin'?'كل حاجة':a.man?`مدير: يضيف مانوال بس · ${names(a.br,pb)}`:`${a.dept==='all'?'أدوية ومستحضرات':DEPT[a.dept]||''} · ${names(a.br,pb)}`;
   const sel=u=>u.a&&u.a.role==='admin'?'كل حاجة':!u.s?'—':u.s.role==='ccm'?`الكول سنتر${u.s.pay?' + المرتبات':''}`:`${u.s.role==='acc'?'المحاسب':u.s.adm?'مدير الفرع':'يشوف'} · ${names(u.s.all?null:u.s.br,SB)}${u.s.pay?' + المرتبات':''}`;
   $('uTbl').innerHTML='<thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>المشتريات</th><th>المبيعات</th><th></th></tr></thead><tbody>'+`<tr><td>الأدمن الرئيسي</td><td>${esc(FB.SUPER)}</td><td>كل حاجة</td><td>كل حاجة</td><td></td></tr>`+
     UL.filter(u=>u.id!==FB.SUPER).map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.login)}</td><td>${esc(buy(u.a))}</td><td>${esc(sel(u))}</td><td style="white-space:nowrap"><button class="btn sec" data-ed="${esc(u.id)}">تعديل</button> <button class="btn sec" data-rm="${esc(u.id)}">شيل</button></td></tr>`).join('')+'</tbody>';}
@@ -1053,7 +1070,7 @@ $('uSaveB').onclick=async()=>{const m=$('uM'),bad=t=>{m.className='msg err';m.te
   if(!UE&&pw.length<6)return bad('الباسورد لازم 6 حروف أو أرقام على الأقل');if(!adm&&!b&&!s)return bad('اختار المشتريات أو المبيعات أو الاتنين');
   const bb=pick($('bBr')),sb=pick($('sBr')),role=$('sRole').value;if(b&&bb&&!bb.length)return bad('اختار فروع المشتريات');if(s&&role!=='ccm'&&sb&&!sb.length)return bad('اختار فروع المبيعات');
   const old=UE&&UE.a||{},olds=UE&&UE.s||{},A=adm||b?{name,login:old.login||login,role:adm?'admin':'buyer',dept:adm?'all':$('bDept').value,added:old.added||today()}:null;
-  if(b){if(bb)A.br=bb;if($('bDel').checked)A.del=true;}
+  if(b){if(bb)A.br=bb;if($('bRole').value==='man')A.man=true;else if($('bDel').checked)A.del=true;}
   const Z=s?{name,login:olds.login||login,role,all:role!=='ccm'&&!sb,br:role==='ccm'?['cc']:sb||[],pay:role!=='acc'&&$('sPay').checked,...(role==='view'&&$('sMgr').checked?{adm:true}:{}),added:olds.added||today()}:null;
   $('uSaveB').disabled=true;m.className='msg';m.textContent='جاري الحفظ…';
   try{const st=UE?'':await FB.S.mkUser(login,pw);await FB.S.batch(JSON.stringify([['access/'+id,A],['salesAccess/'+id,Z]]));const ed=!!UE;await renderUsers(true);m.className='msg ok';
@@ -1065,13 +1082,13 @@ window.BUY={go(t){if(t)S.tab=t;else S.tab=BTAB;showTab();}};
 
 /* ---------- tabs, branches, start ---------- */
 // purchasing sees only the daily upload and the daily order; the owner (and editors) see everything
-function applyRole(){const keep=['order','up','tr'];$('brSel').disabled=!FULL;$('brSel').title=FULL?'':'علشان تغيّر الفرع اعمل خروج وادخل تاني';// purchasing can't switch stores from the top: they pick one when they open the app
+function applyRole(){const keep=MAN?['order']:['order','up','tr'];$('brSel').disabled=!FULL;$('brSel').title=FULL?'':'علشان تغيّر الفرع اعمل خروج وادخل تاني';// purchasing can't switch stores from the top: they pick one when they open the app
 document.querySelectorAll('#tabs button').forEach(b=>b.hidden=!FULL&&!keep.includes(b.dataset.t));$('brAdd').hidden=!FULL;
   // a purchaser of one department only ever sees and uploads that department
   {const ao=$('uDept').querySelector('option[value=all]');if(ao){ao.hidden=!FULL;ao.disabled=!FULL;}if(!FULL&&$('uDept').value==='all')$('uDept').value='';}
   if(LOCK){S.dept=LOCK;const sel=$('uDept');sel.value=LOCK;sel.disabled=true;[...sel.options].forEach(o=>o.hidden=o.value!==LOCK);}
   if(!FULL&&!keep.includes(S.tab)){S.tab='order';showTab();}}
-function showTab(){if(!FULL&&!['order','up','tr'].includes(S.tab))S.tab='order';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));document.querySelectorAll('main section').forEach(s=>s.hidden=s.dataset.v!==S.tab);render();}
+function showTab(){if(!FULL&&!(MAN?['order']:['order','up','tr']).includes(S.tab))S.tab='order';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));document.querySelectorAll('main section').forEach(s=>s.hidden=s.dataset.v!==S.tab);render();}
 $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{BTAB=S.tab=b.dataset.t;if(S.tab==='log')LOGB=null;showTab();});
 ['oQ','dQ','vQ','nQ','gQ'].forEach(id=>{let t;$(id).oninput=()=>{clearTimeout(t);t=setTimeout(render,200);};});$('oHide').onchange=render;$('nAll').onchange=render;
 $('brSel').onchange=e=>loadBranch(e.target.value).catch(err=>setStatus('مش قادر أحمّل: '+(err.message||err.code),'err'));
@@ -1083,7 +1100,7 @@ $('dlgOk').onclick=async()=>{const name=$('dlgName').value.trim();if(!name)retur
   try{me=user?await user.id():null;}catch(e){}
   try{MYNAME=user&&user.label?user.label():'';}catch(e){}
   try{if(user){OWNER=!!(await user.isOwner());FULL=OWNER||!!(await user.canEdit?.());}else{OWNER=FULL=false;}}catch(e){}
-  CANDEL=FULL;try{const a=user&&user.acc&&user.acc();if(!FULL&&a&&(a.dept==='med'||a.dept==='cos'))LOCK=a.dept;if(a&&a.del)CANDEL=true;}catch(e){}
+  CANDEL=FULL;try{const a=user&&user.acc&&user.acc();if(!FULL&&a&&(a.dept==='med'||a.dept==='cos'))LOCK=a.dept;if(a&&a.del)CANDEL=true;MAN=!FULL&&!!(a&&a.man);if(MAN)CANDEL=false;}catch(e){}
   applyRole();if(FULL)S.dept='all';
   try{await loadBranches();if(!BR.length){setStatus('ابدأ بإضافة فرع (زرار + فرع فوق)، وبعدها الإعداد الأول.');render();return;}
     // every time the app opens with more than one store, ask which store the order is for
