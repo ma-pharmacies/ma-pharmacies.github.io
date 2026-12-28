@@ -317,6 +317,7 @@ FB.S={me:null,on:null,
   del:p=>code(fs.doc(p).delete()),
   cell:(p,day,s,v)=>code(fs.doc(p).set({d:{[day]:{[s]:v==null?firebase.firestore.FieldValue.delete():v}}},{merge:true})),
   watch:(c,n,e)=>fs.collection(c).onSnapshot(q=>n(JSON.stringify(Object.fromEntries(q.docs.map(d=>[d.id,d.data().d||{}])))),x=>e(x.code||String(x))),
+  watchEq:(c,f,v,n,e)=>fs.collection(c).where(f,'==',v).onSnapshot(q=>n(JSON.stringify(q.docs.map(d=>({...d.data(),id:d.id})))),x=>e(x.code||String(x))),
   watchAll:(c,n,e)=>fs.collection(c).onSnapshot(q=>n(JSON.stringify(Object.fromEntries(q.docs.map(d=>[d.id,d.data()])))),x=>e(x.code||String(x))),
   // the admin sets the password: the account is made on a second connection, so the admin stays signed in
   mkUser:async(login,pw)=>{const em=toEmail(login),a2=firebase.initializeApp(CFG,'mk'+Date.now());let st='new';
@@ -331,7 +332,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=32';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=33';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
