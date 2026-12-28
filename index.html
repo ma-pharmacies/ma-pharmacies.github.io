@@ -332,7 +332,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=35';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=36';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
@@ -982,6 +982,7 @@ function canRun(){$('sRun').disabled=!((SET.med||SET.cos||SET.sup)&&(SET.dMed||S
   catch(err){SET[k]=null;$(id+'M').className='msg err';$(id+'M').textContent=err.message;}canRun();});
 $('sRun').onclick=async()=>{if(!B)return;const btn=$('sRun'),msg=$('sMsg'),pg=$('sProg');btn.disabled=true;pg.hidden=false;msg.className='msg';msg.textContent='جاري الحساب…';const bar=f=>pg.firstElementChild.style.width=Math.round(f*100)+'%';
   try{const asof=$('sAsof').value||today();
+    {const n={med:0,cos:0};ITEMS.forEach(it=>n[grp(it)]++);if(!SET.med!==!SET.cos&&(B.split||n.med&&n.cos)&&(SET.med?n.cos:n.med)>20)throw new Error(`لازم ترفع مخزون الأدوية والمستحضرات مع بعض. ناقص ملف ${SET.med?'المستحضرات':'الأدوية'}، ولو اتحفظ من غيره رصيد القسم ده هيبقى صفر. مفيش حاجة اتغيرت.`);}
     // guard: a stock file in the wrong slot (its items sell in the other department's sales file)
     if(SET.dMed&&SET.dCos){for(const [k,o,lab,olab] of [['med','cos','الأدوية','المستحضرات'],['cos','med','المستحضرات','الأدوية']]){if(!SET[k])continue;let a=0,b=0;
         const mine=SET[k==='med'?'dMed':'dCos'].info,other=SET[k==='med'?'dCos':'dMed'].info;for(const c of SET[k].keys()){if(mine.has(c))a++;if(other.has(c))b++;}
@@ -1002,6 +1003,7 @@ $('sRun').onclick=async()=>{if(!B)return;const btn=$('sRun'),msg=$('sMsg'),pg=$(
     const ratio=(()=>{let c=0,p=0;for(const x of all.values())if(x.cp&&x.sp){c+=x.cp*Math.max(1,x.q);p+=x.sp*Math.max(1,x.q);}return p?c/p:.73;})();
     const items=[],bal=[];for(const x of all.values()){const old=ITEMS.get(x.code);const q=Math.max(0,st.Q.get(x.code)||0);if(!(x.q>0)&&!(q>0))continue;
       items.push({code:x.code,name:x.name,dept:x.dept,avg:old?old.avg:0,sold:old?old.sold:0,cost:x.cp||+((x.sp||0)*ratio).toFixed(2),price:x.sp||0});bal.push([x.code,+(x.q||0).toFixed(3)]);}
+    if(ITEMS.size>200&&items.length<ITEMS.size*.5)throw new Error(`الملفات فيها ${nf0.format(items.length)} صنف بس، والفرع عنده ${nf0.format(ITEMS.size)}. راجع الملفات. قايمة الأصناف والأرصدة ما اتغيروش.`);
     freeze(items,rules(),asof);
     await writeChunks(brRef(B.id).collection('items'),items.map(itemRow),{},f=>bar(.5+f*.3),true);ITEMS=new Map(items.map(i=>[i.code,i]));
     await writeChunks(brRef(B.id).collection('bal'),bal,{asof},f=>bar(.8+f*.2));
