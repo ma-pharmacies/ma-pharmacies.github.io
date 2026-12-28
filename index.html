@@ -332,7 +332,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=34';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=35';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
@@ -540,8 +540,9 @@ async function loadOthers(id){OTHK=id;OTH=[];OTHSKIP=[];TROUT={n:0,cost:0};const
     // a store whose sales history isn't set up yet can't tell stagnant from selling stock, so it isn't used as a source
     if(!x.setupAt&&!x.refAt){OTHSKIP.push(b.name);continue;}
     const R=Object.assign({},DEF,x.rules||{}),fix=new Map((x.fix||[]).map(f=>[f[0],f[1]])),bal=new Map(),av=new Map();bb.docs.forEach(d=>(d.data().rows||[]).forEach(r=>bal.set(r[0],r[1])));{const sn=odays?balSeen(odays,x.refAt||x.setupAt||''):()=>x.lastDay||'';applyAdj(x,bal,sn);applyOut(await readOut(b.id,x.refAt||x.setupAt||''),bal,sn,-1);}
-    ii.docs.forEach(d=>(d.data().rows||[]).forEach(r=>{const code=r[0],q=bal.get(code)||0;if(q<1-1e-9)return;const T=fix.has(code)?fix.get(code):(r[8]||0);let a=0,why='';
-      if(r[9]==='dead'){a=Math.floor(q+1e-9);why='راكد';}else{const ov=r[2]==='cos'&&x.rulesCos&&x.rulesCos.over!=null?x.rulesCos.over:R.over,keep=Math.max(T,Math.ceil((r[3]||0)*ov-1e-9));if(q-keep>=1){a=Math.floor(q-keep+1e-9);why='زيادة';}}
+    const s30=new Map(),f30=addDays(today(),-30);if(dq)dq.docs.forEach(d=>{const y=d.data();if(y.date>f30)(y.rows||[]).forEach(z=>{if(z[1]>0)s30.set(String(z[0]),(s30.get(String(z[0]))||0)+z[1]);});});
+    ii.docs.forEach(d=>(d.data().rows||[]).forEach(r=>{const code=r[0],q=bal.get(code)||0;if(q<1-1e-9)return;const sm=s30.get(String(code))||0,fresh=r[7]||r[8]==null;const T=fix.has(code)?fix.get(code):(r[8]||0);let a=0,why='';
+      if(r[9]==='dead'&&!sm&&!fresh){a=Math.floor(q+1e-9);why='راكد';}else{const ov=r[2]==='cos'&&x.rulesCos&&x.rulesCos.over!=null?x.rulesCos.over:R.over,keep=Math.max(T,sm||fresh?1:0,Math.ceil(Math.max(r[3]||0,sm/30)*ov-1e-9));if(q-keep>=1){a=Math.floor(q-keep+1e-9);why='زيادة';}}
       if(a>0)av.set(code,{a,why,bal:q});}));out.push({id:b.id,name:b.name,av});}catch(e){}}
   // what the other branches sent here arrives in this balance, once
   if(OTHK===id&&B&&B.id===id)for(const b of BR.filter(b=>b.id!==id)){const L=(await readOut(b.id,B.refAt||B.setupAt||'')).filter(x=>x.to===id&&!INC.has(b.id+x.date+x.key));if(OTHK!==id||!B||B.id!==id)return;L.forEach(x=>INC.add(b.id+x.date+x.key));applyOut(L,BAL,SEENB,1);}
@@ -951,7 +952,8 @@ function parseSales(a){const H=a[0]||[];const h=H.map(norm);
     const s=net>=0?(num(r[net])||0):(num(r[sold])||0)-(ret>=0?num(r[ret])||0:0);m.set(r[C.code],{code:r[C.code],name,sold:s,bal:bal>=0?num(r[bal]):null,price:C.price>=0?num(r[C.price]):null});});
   return{m,hasBal:bal>=0,branch:net>=0?String(H[net]).replace(/^\s*بيع\s*/,'').trim():''};}
 const chunk=(arr,n)=>{const o=[];for(let i=0;i<arr.length;i+=n)o.push(arr.slice(i,i+n));return o;};
-async function writeChunks(coll,rows,extra,prog){const old=await coll.get();const parts=chunk(rows,CH);
+async function writeChunks(coll,rows,extra,prog,full){const old=await coll.get();const parts=chunk(rows,CH);
+  if(String(coll.path).endsWith('/items')&&!full){const had=old.docs.reduce((n,d)=>n+((d.data().rows||[]).length),0);if(rows.length<had*.9)throw new Error(`الحفظ اتوقف: قايمة الأصناف ناقصة (${rows.length} من ${had}). حدّث الصفحة وجرّب تاني.`);}
   for(let i=0;i<parts.length;i++){await coll.doc('c'+i).set(Object.assign({rows:parts[i]},extra||{}));prog&&prog((i+1)/parts.length);}
   for(const d of old.docs){const k=+d.id.slice(1);if(!(k<parts.length))await coll.doc(d.id).delete();}}
 
@@ -1001,7 +1003,7 @@ $('sRun').onclick=async()=>{if(!B)return;const btn=$('sRun'),msg=$('sMsg'),pg=$(
     const items=[],bal=[];for(const x of all.values()){const old=ITEMS.get(x.code);const q=Math.max(0,st.Q.get(x.code)||0);if(!(x.q>0)&&!(q>0))continue;
       items.push({code:x.code,name:x.name,dept:x.dept,avg:old?old.avg:0,sold:old?old.sold:0,cost:x.cp||+((x.sp||0)*ratio).toFixed(2),price:x.sp||0});bal.push([x.code,+(x.q||0).toFixed(3)]);}
     freeze(items,rules(),asof);
-    await writeChunks(brRef(B.id).collection('items'),items.map(itemRow),{},f=>bar(.5+f*.3));
+    await writeChunks(brRef(B.id).collection('items'),items.map(itemRow),{},f=>bar(.5+f*.3),true);ITEMS=new Map(items.map(i=>[i.code,i]));
     await writeChunks(brRef(B.id).collection('bal'),bal,{asof},f=>bar(.8+f*.2));
     await writeChunks(brRef(B.id).collection('bal0'),bal,{asof});// stock as uploaded: lets a deleted daily sheet's balances be rolled back
     await brRef(B.id).update({setupAt:asof,refAt:asof,itemsCount:items.length,split,histFrom:B.histFrom||[...(SET.dMed?[SET.dMed.min]:[]),...(SET.dCos?[SET.dCos.min]:[])].sort()[0]||null});
