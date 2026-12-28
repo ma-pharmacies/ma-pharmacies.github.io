@@ -529,6 +529,7 @@ tfoot td{font-weight:700;border-bottom:0}tfoot td.zero{color:#ff9c9c}
 .cn{display:flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;line-height:1.3}.cn span{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}.cx{border:0;background:none;color:#fff;opacity:.75;font-size:18px;line-height:1;width:24px;height:26px;padding:0;cursor:pointer;flex:none}
 .tt2{display:flex;gap:3px;margin-top:3px}.tt2 .ps{appearance:none;-webkit-appearance:none;flex:1;width:0;height:30px;border:0;border-radius:7px;background:rgba(0,0,0,.25);font-size:12.5px;padding:0 2px;text-align:center;text-align-last:center;cursor:pointer}.ht{font-size:12px}
 td input.cd{width:100%;height:34px;font-size:14px;text-align:center;border-style:dashed}.pv2{font-size:12px;color:#7fe3ab;white-space:normal;line-height:1.35}.pv2.bad{color:#FF9A8C}
+.ex{display:block;font-size:11px;font-weight:600;color:#FFE3A3}
 .no{display:inline-block;min-width:24px;text-align:center;border-radius:6px;background:rgba(255,255,255,.14);padding:0 5px;font-size:12.5px}td input.nn{width:64px;text-align:center}
 td input.tm{width:128px;font-size:15px;color-scheme:dark}
 .wr{white-space:normal;min-width:150px}[hidden]{display:none!important}
@@ -545,6 +546,7 @@ const $=x=>root.getElementById(x),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'
 const f0=n=>(Math.round(n*100)/100).toLocaleString('en-US'),pad=n=>String(n).padStart(2,'0');
 const MON=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],DOW=['السبت','الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة'];
 const PH=[['sabry','صبري'],['noha','نهى حمدان'],['zayed','زايد'],['nazmy','نظمي'],['mokhles','مخلص'],['cc','الكول سنتر']].filter(([k])=>MA.D.some(p=>p.k===k));
+const PHN={sabry:'صبري',noha:'نهى',zayed:'زايد',nazmy:'نظمي',mokhles:'مخلص',cc:'الكول سنتر'};
 const JOBS=()=>K==='cc'?['موظف كول سنتر','مشرف كول سنتر','مدير الكول سنتر']:JOB,JOB=['صيدلي','مساعد صيدلي','كاشير','دليفري','مدير الفرع','عامل نظافة'];
 const OLD={m:'08:00-16:00',e:'16:00-00:00',n:'00:00-08:00',me:'08:00-00:00',en:'16:00-08:00'},VN={off:'راحة',lv:'إجازة'};
 const mn=t=>+t.slice(0,2)*60+ +t.slice(3),isH=v=>/^\d\d:\d\d-\d\d:\d\d$/.test(v),len=v=>isH(v)?((mn(v.slice(6))-mn(v.slice(0,5))+1440)%1440)/60:0;
@@ -562,7 +564,7 @@ const inTime=id=>Date.now()>=opensAt(id)&&Date.now()<closesAt(id),isOpen=id=>inT
 const dm=t=>{const d=new Date(t);return`${d.getUTCDate()} ${MON[d.getUTCMonth()]}`};
 const FIRST=wd('2026-12-26'),weeksOf=m=>{const L=[];for(let t=FIRST;t<Date.UTC(2028,0,1);t+=7*DAY){const d=new Date(t);if((d.getUTCFullYear()===2026?0:d.getUTCMonth())===m)L.push(wid(t))}return L};
 const nowWeek=()=>{const t=Date.now()+2*DAY+3*36e5,n=Math.max(0,Math.floor((t-FIRST)/(7*DAY)));return wid(Math.min(FIRST+n*7*DAY,wd('2027-12-25')))};
-let K=PH[0]&&PH[0][0],W=nowWeek(),M=W<'2027'?0:+W.slice(5,7)-1,STAFF={},PLAN={},HR={},FT='d',FX=null,MSG='',subs=[],selAt=0,late=false,lastOpen=null;
+let K=PH[0]&&PH[0][0],W=nowWeek(),M=W<'2027'?0:+W.slice(5,7)-1,STAFF={},PLAN={},HR={},CODES=null,FT='d',FX=null,MSG='',subs=[],selAt=0,late=false,lastOpen=null;
 const me=()=>String(parent.FB.USER.email()||'').toLowerCase(),stamp=()=>({by:me(),bn:ADM?'الأدمن':ME.n||me(),at:new Date().toISOString()});
 const staff=()=>Object.entries(STAFF).map(([id,p])=>({id,...p})).sort((a,b)=>(a.o||0)-(b.o||0)),active=()=>staff().filter(p=>!p.x);
 const nm=(id,r)=>esc((STAFF[id]||{}).n||r&&r.n||'موظف اتشال');
@@ -570,7 +572,7 @@ const tm=t=>{const[h,m]=t.split(':');return`${+h%12||12}${m==='00'?'':':'+m} ${+
 const slotOf=v=>{const h=+v.slice(0,2);return h>=5&&h<14?0:h>=14&&h<22?1:2},SHH=['08:00-16:00','16:00-00:00','00:00-08:00'],SHN=['شيفت 1','شيفت 2','شيفت 3','إجازة'];
 const old1=(r,d)=>{const v=r[d]||'';return OLD[v]||v};
 const slot=(w,e,d,s)=>{const r=((PLAN[w]||{}).c||{})[e]||{},v=r[d+'_'+s];if(v!=null)return v;const o=old1(r,d);return s===3?(o==='lv'?o:''):isH(o)&&slotOf(o)===s?o:''};
-const inSlot=(w,d,s)=>Object.keys((PLAN[w]||{}).c||{}).filter(e=>slot(w,e,d,s)).map(id=>({id,n:'موظف اتشال',...STAFF[id]})).sort((a,b)=>(a.no||1e9)-(b.no||1e9));
+const inSlot=(w,d,s)=>Object.keys((PLAN[w]||{}).c||{}).filter(e=>slot(w,e,d,s)).map(id=>person(id,w)).sort((a,b)=>(a.no||1e9)-(b.no||1e9));
 // hours of a day, with any overlap between two shifts counted once
 const spans=(w,e,d)=>[0,1,2].map(s=>slot(w,e,d,s)).filter(isH).map(v=>[mn(v.slice(0,5)),mn(v.slice(0,5))+len(v)*60]).sort((a,b)=>a[0]-b[0]);
 const dayH=(e,d)=>{let t=0,end=-1;spans(W,e,d).forEach(([a,b])=>{t+=Math.max(0,b-Math.max(a,end));end=Math.max(end,b)});return t/60};
@@ -578,20 +580,31 @@ const dayH=(e,d)=>{let t=0,end=-1;spans(W,e,d).forEach(([a,b])=>{t+=Math.max(0,b
 const on=(v,s)=>{if(!isH(v))return false;const a=mn(v.slice(0,5)),b=a+len(v)*60,o=[480,960,0][s];return[0,1440].reduce((t,k)=>t+Math.max(0,Math.min(b,o+480+k)-Math.max(a,o+k)),0)>=Math.min(240,(b-a)/2)};
 const wk=e=>{const L=DOW.map((_,i)=>dayH(e,i)).filter(Boolean),t=L.reduce((a,b)=>a+b,0);return{d:L.length,t,a:L.length?t/L.length:0}},hh=n=>n?f0(n):'—';
 const TX={},say=(id,t,bad)=>{TX[id]=[t||'',bad];const n=$(id);if(n){n.textContent=t||'';n.style.color=bad?'#FF9A8C':'#7fe3ab'}};
-const nextNo=()=>staff().reduce((m,p)=>Math.max(m,p.no||0),0)+1;
-// people added before numbers existed get the next free ones, once
-function numberAll(k){if(!CAN)return;let n=nextNo();active().filter(p=>!p.no).forEach(p=>{STAFF[p.id].no=n;S.merge(`salesStaff/${k}/p/${p.id}`,JSON.stringify({no:n++})).catch(()=>{})})}
+const nextNo=()=>Math.max(0,...Object.keys(CODES||{}).map(Number),...staff().map(p=>p.no||0))+1;
+const card=(k,id,p)=>({k,id,n:p.n,j:p.j||'',f:p.f||'',t:p.t||'',x:!!p.x});
+// takes this code for a person, or the next free one when auto. Two managers adding at the same moment can't get the same code
+async function claim(k,id,p,no,auto){if(!CODES)return no;for(let i=0;i<30;i++,no++){const c=CODES[no];if(c&&c.id!==id){if(auto)continue;return 0}
+    try{await S.set(`salesCodes/${no}`,JSON.stringify(card(k,id,p)));CODES[no]=card(k,id,p);return no}catch(z){if(z!=='permission-denied'||!auto)throw z;CODES[no]=CODES[no]||{k:'',id:'',n:'',x:true}}}return 0}
+let numbering=false;
+// everyone in this branch must hold a code of their own: people without one, or whose code belongs to another branch, get the next free one
+async function numberAll(k){if(!CAN||numbering||!CODES||!Object.keys(STAFF).length)return;numbering=true;try{for(const p of active().sort((a,b)=>(a.no||1e9)-(b.no||1e9))){if(k!==K)break;const c=p.no&&CODES[p.no];if(c&&c.id===p.id)continue;
+      const no=await claim(k,p.id,p,p.no&&!c?p.no:nextNo(),true);if(no&&no!==p.no){await S.merge(`salesStaff/${k}/p/${p.id}`,JSON.stringify({no}));if(k===K&&STAFF[p.id])STAFF[p.id].no=no}}}catch(z){}numbering=false}
+// the shared card follows changes of hours or name
+const syncCode=(k,id)=>{const p=STAFF[id];if(CODES&&p&&p.no&&(CODES[p.no]||{}).id===id)S.set(`salesCodes/${p.no}`,JSON.stringify(card(k,id,p))).catch(()=>{})};
+// a person in a week's plan: this branch's staff, or someone from another branch (kept with the plan as n, no, ext)
+const person=(id,w=W)=>{if(STAFF[id])return{id,...STAFF[id]};const c=((PLAN[w]||{}).c||{})[id]||{};return c.n?{id,n:c.n,no:c.no,ext:c.ext}:{id,n:'موظف اتشال',x:true}};
+const extT=p=>p.ext?`<small class="ex">من ${esc(PHN[p.ext]||p.ext)}</small>`:'';
 function sub(){subs.forEach(f=>f&&f());subs=[];STAFF={};PLAN={};HR={};const k=K,w=(c,f)=>subs.push(S.watchAll(c,j=>{if(k===K){f(JSON.parse(j));draw()}},c=>{if(k===K)$('ld').textContent=c==='permission-denied'?'الشاشة دي لسه محتاجة نشر قواعد الحماية، أو مش من صلاحياتك.':'مش قادر أحمّل: '+c}));
-  w(`salesStaff/${k}/p`,x=>{STAFF=x;numberAll(k)});w(`salesPlan/${k}/w`,x=>PLAN=x);if(CAN)w(`salesHr/${k}/i`,x=>HR=x)}
+  w(`salesStaff/${k}/p`,x=>{STAFF=x;numberAll(k)});CODES=null;if(CAN)subs.push(S.watchAll('salesCodes',j=>{if(k===K){CODES=JSON.parse(j);numberAll(k);draw()}},()=>{}));w(`salesPlan/${k}/w`,x=>PLAN=x);if(CAN)w(`salesHr/${k}/i`,x=>HR=x)}
 /* ---------- drawing ---------- */
 const inPlan=()=>Object.keys((PLAN[W]||{}).c||{}).filter(e=>DOW.some((_,d)=>[0,1,2,3].some(s=>slot(W,e,d,s))));
-const rowsOf=had=>[...staff().filter(p=>had.includes(p.id)),...had.filter(e=>!STAFF[e]).map(id=>({id,n:'موظف اتشال',x:true}))].sort((a,b)=>(a.no||1e9)-(b.no||1e9));
+const rowsOf=had=>had.map(e=>person(e)).sort((a,b)=>(a.no||1e9)-(b.no||1e9));
 const chip=(p,d,s,ed)=>{const v=slot(W,p.id,d,s),h=isH(v),at=`data-e="${esc(p.id)}" data-d="${d}" data-s="${s}"`,O=x=>[...new Set([...HALF,x])].sort().map(z=>`<option value="${z}"${z===x?' selected':''}>${tm(z)}</option>`).join('');
-  return`<div class="ch s${s}"><div class="cn"><b class="no">${p.no||'–'}</b><span>${esc(p.n)}</span>${ed?`<button class="cx" data-out ${at} aria-label="شيل ${esc(p.n)}">×</button>`:''}</div>${!h?'':ed?`<div class="tt2">${['f','t'].map((io,i)=>`<select class="ps" ${at} data-io="${io}" aria-label="${esc(p.n)} ${DOW[d]} ${i?'الخروج':'الدخول'}">${O(i?v.slice(6):v.slice(0,5))}</select>`).join('')}</div>`:`<div class="ht">${tm(v.slice(0,5))} – ${tm(v.slice(6))}</div>`}</div>`};
+  return`<div class="ch s${s}"><div class="cn"><b class="no">${p.no||'–'}</b><span>${esc(p.n)}${extT(p)}</span>${ed?`<button class="cx" data-out ${at} aria-label="شيل ${esc(p.n)}">×</button>`:''}</div>${!h?'':ed?`<div class="tt2">${['f','t'].map((io,i)=>`<select class="ps" ${at} data-io="${io}" aria-label="${esc(p.n)} ${DOW[d]} ${i?'الخروج':'الدخول'}">${O(i?v.slice(6):v.slice(0,5))}</select>`).join('')}</div>`:`<div class="ht">${tm(v.slice(0,5))} – ${tm(v.slice(6))}</div>`}</div>`};
 let PV=[];// why the last codes typed in a box were not added
 const box=(d,s,ed)=>{const L=inSlot(W,d,s);return`<td class="bx${!L.length&&s<3?' em':''}">${L.map(p=>chip(p,d,s,ed)).join('')}${ed?`<input class="cd" id="cd-${d}-${s}" data-cd="${d}" data-s="${s}" inputmode="numeric" autocomplete="off" placeholder="+ الكود" aria-label="${SHN[s]} ${DOW[d]}: كود الموظف"><div class="pv2 bad" id="pv-${d}-${s}">${PV[0]===d+'-'+s?esc(PV[1]):''}</div>`:L.length?'':'<span class="mut">—</span>'}</td>`};
 const hoursBox=L=>{const A=L.map(p=>wk(p.id)).filter(w=>w.d),t=A.reduce((a,w)=>a+w.t,0),d=A.reduce((a,w)=>a+w.d,0),n=A.length,r1=x=>f0(Math.round(x*10)/10);
-  return`<div class="tt" style="margin-top:18px">ساعات الأسبوع</div><div class="scroll"><table class="pl"><thead><tr><th class="name">الموظف</th>${DOW.map(x=>`<th>${x}</th>`).join('')}<th>أيام<br>الشغل</th><th>ساعات<br>الأسبوع</th><th>متوسط<br>اليوم</th></tr></thead><tbody>${L.map(p=>{const w=wk(p.id);return`<tr><td class="name"><b class="no">${p.no||'–'}</b> ${esc(p.n)}</td>${DOW.map((_,i)=>`<td>${dayH(p.id,i)?hh(dayH(p.id,i)):slot(W,p.id,i,3)?'<span class="mut">إجازة</span>':'<span class="mut">—</span>'}</td>`).join('')}<td>${w.d||'—'}</td><td><b>${hh(w.t)}</b></td><td>${w.a?r1(w.a):'—'}</td></tr>`}).join('')}</tbody><tfoot><tr class="tot"><td class="name">الإجمالي</td>${DOW.map((_,i)=>`<td>${hh(L.reduce((a,p)=>a+dayH(p.id,i),0))}</td>`).join('')}<td>${d||'—'}</td><td>${hh(t)}</td><td>${d?r1(t/d):'—'}</td></tr><tr><td class="name">متوسط الموظف في الأسبوع</td><td colspan="7"></td><td>${n?r1(d/n):'—'}</td><td>${n?r1(t/n):'—'}</td><td>${d?r1(t/d):'—'}</td></tr></tfoot></table></div>`};
+  return`<div class="tt" style="margin-top:18px">ساعات الأسبوع</div><div class="scroll"><table class="pl"><thead><tr><th class="name">الموظف</th>${DOW.map(x=>`<th>${x}</th>`).join('')}<th>أيام<br>الشغل</th><th>ساعات<br>الأسبوع</th><th>متوسط<br>اليوم</th></tr></thead><tbody>${L.map(p=>{const w=wk(p.id);return`<tr><td class="name"><b class="no">${p.no||'–'}</b> ${esc(p.n)} ${extT(p)}</td>${DOW.map((_,i)=>`<td>${dayH(p.id,i)?hh(dayH(p.id,i)):slot(W,p.id,i,3)?'<span class="mut">إجازة</span>':'<span class="mut">—</span>'}</td>`).join('')}<td>${w.d||'—'}</td><td><b>${hh(w.t)}</b></td><td>${w.a?r1(w.a):'—'}</td></tr>`}).join('')}</tbody><tfoot><tr class="tot"><td class="name">الإجمالي</td>${DOW.map((_,i)=>`<td>${hh(L.reduce((a,p)=>a+dayH(p.id,i),0))}</td>`).join('')}<td>${d||'—'}</td><td>${hh(t)}</td><td>${d?r1(t/d):'—'}</td></tr><tr><td class="name">متوسط الموظف الواحد</td><td colspan="7"></td><td>${n?r1(d/n):'—'}</td><td>${n?r1(t/n):'—'}</td><td>${d?r1(t/d):'—'}</td></tr></tfoot></table></div>${n?`<p class="note"><b>متوسط الموظف الواحد</b> = إجمالي ساعات الكل ÷ عدد الموظفين اللي في البلان: ${f0(Math.round(t*10)/10)} ÷ ${n} = <b>${r1(t/n)} ساعة في الأسبوع</b>. و<b>متوسط اليوم</b> = الساعات ÷ أيام الشغل.</p>`:''}`};
 function planBox(){
   const o=isOpen(W),ed=CAN&&(ADM||o),had=inPlan();
   const L=rowsOf(had),wl=weeksOf(M),x=PLAN[W]||{};
@@ -629,27 +642,28 @@ function formBox(){
   const t=FT,now=new Date(Date.now()+2*36e5).toISOString().slice(0,10),mm='2027-'+pad(M+1),date=FX?FX.d:now.slice(0,7)===mm?now:mm+'-01',P=FX?who(FX.d,FX.s):[];
   return`<div class="tt">تسجيل جديد</div><div class="seg" role="group"><button data-ft="d" class="${t==='d'?'on':''}">خصم</button><button data-ft="o" class="${t==='o'?'on':''}">ساعات زيادة</button></div>
   ${FX?`<p class="note">خصم على عجز ${f0(FX.v)} جنيه في شيفت ${SN[FX.s]} يوم ${dl(FX.d)}. <button class="lk" data-fx>إلغاء</button></p>`:''}
-  <div class="ctl" style="margin:12px 0 0"><label>الموظف<select id="fe"><option value="">اختار</option>${active().map(p=>`<option value="${esc(p.id)}"${(FX&&FX.e?FX.e===p.id:P.length===1&&P[0].id===p.id)?' selected':''}>${esc(p.n)}</option>`).join('')}</select></label>
+  <div class="ctl" style="margin:12px 0 0"><label>الموظف<select id="fe"><option value="">اختار</option>${[...active(),...rowsOf(inPlan()).filter(p=>p.ext)].map(p=>`<option value="${esc(p.id)}"${(FX&&FX.e?FX.e===p.id:P.length===1&&P[0].id===p.id)?' selected':''}>${esc(p.n)}</option>`).join('')}</select></label>
   <label>التاريخ<input type="date" id="fd" min="2027-01-01" max="2027-12-31" value="${date}"></label>
   ${t==='d'?`<label>القيمة<select id="fv">${AMT.map(([v,n])=>`<option value="${v}"${(FX?'g':'0.25')===v?' selected':''}>${n}</option>`).join('')}</select></label><label id="fgw"${FX?'':' hidden'}>المبلغ بالجنيه<input id="fg" inputmode="decimal" style="width:120px" value="${FX?FX.v:''}"></label>`:`<label>عدد الساعات<input id="fh" inputmode="decimal" style="width:110px"></label>`}
   <label style="flex:1 1 220px">السبب<input id="fw" list="why" maxlength="120" style="width:100%" value="${FX?`عجز كاشير، شيفت ${SN[FX.s]}`:''}"><datalist id="why">${WHY[t].map(x=>`<option value="${x}">`).join('')}</datalist></label>
   <button class="btn" data-add>سجّل</button></div><p class="note" ${said('fm')}</p>`;
 }
-const staffBox=()=>`<div class="tt">${K==='cc'?'موظفين الكول سنتر':'موظفين الفرع'}</div>${active().length?`<div class="scroll"><table><thead><tr><th>الرقم</th><th class="name">الاسم</th><th>الوظيفة</th><th>من</th><th>إلى</th><th></th></tr></thead><tbody>${active().sort((a,b)=>(a.no||1e9)-(b.no||1e9)).map(p=>`<tr><td><input class="nn" inputmode="numeric" data-no="${esc(p.id)}" aria-label="رقم ${esc(p.n)}" value="${p.no||''}"></td><td class="name">${esc(p.n)}</td><td class="mut">${esc(p.j||'')}</td>${['f','t'].map(k=>`<td><input type="time" class="tm" data-st="${esc(p.id)}" data-k="${k}" aria-label="${esc(p.n)} ${k==='f'?'بداية':'نهاية'} الشيفت" value="${esc(p[k]||'')}"></td>`).join('')}<td><button class="lk" data-sx="${esc(p.id)}">شيل من الفرع</button></td></tr>`).join('')}</tbody></table></div>`:''}
-  <div class="ctl" style="margin:12px 0 0"><label>الرقم<input id="sx" inputmode="numeric" style="width:80px" value="${nextNo()}"></label><label>اسم الموظف<input id="sn" maxlength="60"></label><label>الوظيفة<select id="sj">${JOBS().map(j=>`<option>${j}</option>`).join('')}</select></label><label>الشيفت من<input type="time" id="sf"></label><label>إلى<input type="time" id="st"></label><button class="btn" data-sadd>أضف</button></div><p class="note" ${said('sm','الرقم بيتحط لوحده وتقدر تغيّره. اكتبه في مربع الشيفت واسم الموظف ومواعيده هيظهروا. اللي يتشال مش بيظهر في البلان الجديد، وخصوماته وبلانه القديم بيفضلوا.')}</p>`;
+const staffBox=()=>`<div class="tt">${K==='cc'?'موظفين الكول سنتر':'موظفين الفرع'}</div>${active().length?`<div class="scroll"><table><thead><tr><th>الكود</th><th class="name">الاسم</th><th>الوظيفة</th><th>من</th><th>إلى</th><th></th></tr></thead><tbody>${active().sort((a,b)=>(a.no||1e9)-(b.no||1e9)).map(p=>`<tr><td><input class="nn" inputmode="numeric" data-no="${esc(p.id)}" aria-label="رقم ${esc(p.n)}" value="${p.no||''}"></td><td class="name">${esc(p.n)}</td><td class="mut">${esc(p.j||'')}</td>${['f','t'].map(k=>`<td><input type="time" class="tm" data-st="${esc(p.id)}" data-k="${k}" aria-label="${esc(p.n)} ${k==='f'?'بداية':'نهاية'} الشيفت" value="${esc(p[k]||'')}"></td>`).join('')}<td><button class="lk" data-sx="${esc(p.id)}">شيل من الفرع</button></td></tr>`).join('')}</tbody></table></div>`:''}
+  <div class="ctl" style="margin:12px 0 0"><label>الكود<input id="sx" inputmode="numeric" style="width:80px" value="${nextNo()}" data-auto="${nextNo()}"></label><label>اسم الموظف<input id="sn" maxlength="60"></label><label>الوظيفة<select id="sj">${JOBS().map(j=>`<option>${j}</option>`).join('')}</select></label><label>الشيفت من<input type="time" id="sf"></label><label>إلى<input type="time" id="st"></label><button class="btn" data-sadd>أضف</button></div><p class="note" ${said('sm','الكود بيتحط لوحده، ومش بيتكرر في أي فرع. اكتبه في مربع الشيفت واسم الموظف ومواعيده هيظهروا. ولو جايلك حد من فرع تاني اكتب كوده هو. اللي يتشال مش بيظهر في البلان الجديد، وخصوماته وبلانه القديم بيفضلوا.')}</p>`;
 const hm=m=>pad((m/60|0)%24)+':'+pad(m%60),clone=o=>JSON.parse(JSON.stringify(o||{}));
 // changes = [[employee, day, shift, value]]: shown at once, saved, and put back if the server says no
 function save(ch,ok){const w=W,k=K,was=clone((PLAN[w]||{}).c),c={},x=PLAN[w]=PLAN[w]||{};x.c=x.c||{};
-  ch.forEach(([e,d,s,v])=>{const r=x.c[e]=x.c[e]||{},n=c[e]=c[e]||{},o=old1(r,d);if(r[d]&&(s===3?o==='lv':isH(o)&&slotOf(o)===s)){r[d]='';n[d]=''}r[d+'_'+s]=v;n[d+'_'+s]=v});
+  ch.forEach(([e,d,s,v,m])=>{const r=x.c[e]=x.c[e]||{},n=c[e]=c[e]||{},o=old1(r,d);if(m){Object.assign(r,m);Object.assign(n,m)}if(r[d]&&(s===3?o==='lv':isH(o)&&slotOf(o)===s)){r[d]='';n[d]=''}r[d+'_'+s]=v;n[d+'_'+s]=v});
   say('pm','جاري الحفظ…');return S.merge(`salesPlan/${k}/w/${w}`,JSON.stringify({c,...stamp()})).then(()=>say('pm',ok||'اتحفظ ✓'),z=>{if(PLAN[w])PLAN[w].c=was;say('pm',err(z),1);draw(true)})}
 // the hours a person gets in a shift: their own if they belong to it, else the shift's
 function hoursFor(p,d,s){const own=p.f&&p.t?p.f+'-'+p.t:'',L=spans(W,p.id,d),free=v=>{const a=mn(v.slice(0,5)),b=a+len(v)*60;return!L.some(([x,y])=>a<y&&x<b)};return[own&&on(own,s)?own:'',SHH[s]].find(v=>v&&free(v))||''}
+const meta=p=>p.ext?{n:p.n,no:p.no,ext:p.ext}:null;
 function addCodes(i){const d=+i.dataset.cd,s=+i.dataset.s,pv=$(`pv-${d}-${s}`),codes=i.value.split(/[^\d٠-٩]+/).filter(Boolean),bad=[],ch=[];if(!codes.length)return;
   codes.forEach(c=>{const p=byNo(c);if(!p)return bad.push(`${c}: مش موجود`);if(slot(W,p.id,d,s)||ch.some(x=>x[0]===p.id))return bad.push(`${p.n}: مكتوب هنا`);
-    if(s===3){if([0,1,2].some(q=>slot(W,p.id,d,q)))return bad.push(`${p.n}: في شيفت اليوم ده`);return ch.push([p.id,d,3,'lv'])}
-    if(slot(W,p.id,d,3))return bad.push(`${p.n}: إجازة اليوم ده`);const v=hoursFor(p,d,s);if(!v)return bad.push(`${p.n}: في شيفت تاني نفس الوقت`);ch.push([p.id,d,s,v])});
+    if(s===3){if([0,1,2].some(q=>slot(W,p.id,d,q)))return bad.push(`${p.n}: في شيفت اليوم ده`);return ch.push([p.id,d,3,'lv',meta(p)])}
+    if(slot(W,p.id,d,3))return bad.push(`${p.n}: إجازة اليوم ده`);const v=hoursFor(p,d,s);if(!v)return bad.push(`${p.n}: في شيفت تاني نفس الوقت`);ch.push([p.id,d,s,v,meta(p)])});
   PV=[d+'-'+s,bad.join('، ')];i.value='';if(!ch.length)return draw(true);{save(ch);draw(!root.activeElement?.matches?.('#plan select'))}}
-const byNo=v=>{const n=num(v);return n>0?active().find(p=>p.no===n):null};
+const byNo=v=>{const n=num(v);if(!(n>0))return null;const own=active().find(p=>p.no===n),c=(CODES||{})[n];return own||(c&&c.k&&c.k!==K&&!c.x?{id:c.id,n:c.n,no:n,f:c.f,t:c.t,ext:c.k}:null)};
 const busy=()=>root.activeElement?.dataset?.cd!=null&&!!root.activeElement.value||root.activeElement?.matches?.('#plan select')||Date.now()-selAt<15000;
 function draw(force){if(force)selAt=0;const an=root.activeElement?.dataset?.cd!=null&&root.activeElement.id,sc=root.querySelector('.gr')?.parentNode.scrollLeft;
   $('ld').textContent='';if(!force&&busy())late=true;else{late=false;$('plan').innerHTML=planBox();{const g=root.querySelector('.gr');if(g&&sc)g.parentNode.scrollLeft=sc}if(an)$(an)?.focus({preventScroll:true})}
@@ -665,12 +679,13 @@ root.addEventListener('change',e=>{const el=e.target;selAt=0;
   if(el.id==='k'){K=el.value;TX.no='';$('team').innerHTML='';$('form').innerHTML='';frame();['pm','fm','sm'].forEach(i=>delete TX[i]);FX=null;sub();draw()}
   else if(el.id==='mo'){delete TX.pm;M=+el.value;const L=weeksOf(M);if(!L.includes(W))W=L[0];FX=null;$('form').innerHTML='';draw()}
   else if(el.id==='fv')$('fgw').hidden=el.value!=='g';
-  else if(el.dataset.no){const id=el.dataset.no,n=num(el.value),o=active().find(p=>p.no===n&&p.id!==id);if(!(Number.isInteger(n)&&n>0)||o){el.value=STAFF[id].no||'';return say('sm',o?`الرقم ده مع ${o.n}`:'الرقم مش صحيح',1)}STAFF[id].no=n;S.merge(`salesStaff/${K}/p/${id}`,JSON.stringify({no:n})).then(()=>say('sm','اتحفظ ✓'),c=>say('sm',err(c),1))}
-  else if(el.dataset.st)S.merge(`salesStaff/${K}/p/${el.dataset.st}`,JSON.stringify({[el.dataset.k]:el.value})).then(()=>say('sm','اتحفظ ✓'),c=>say('sm',err(c),1));
+  else if(el.dataset.no){const id=el.dataset.no,n=num(el.value),k=K,p=STAFF[id],o=active().find(q=>q.no===n&&q.id!==id)||(CODES&&CODES[n]&&CODES[n].id!==id?CODES[n]:null),was=p.no;if(n===was)return;if(!(Number.isInteger(n)&&n>0)||o){el.value=was||'';return say('sm',o?`الكود ده مستخدم${o.n?' مع '+o.n:''}${o.k&&o.k!==K?' في '+PHN[o.k]:''}`:'الكود مش صحيح',1)}
+    (async()=>{try{const no=await claim(k,id,p,n,false);if(!no)throw 'الكود اتاخد';await S.merge(`salesStaff/${k}/p/${id}`,JSON.stringify({no:n}));p.no=n;if(CODES&&was&&(CODES[was]||{}).id===id){delete CODES[was];S.del(`salesCodes/${was}`).catch(()=>{})}say('sm','اتحفظ ✓')}catch(z){el.value=was||'';say('sm',z==='permission-denied'?'الكود ده مستخدم':err(z),1)}})()}
+  else if(el.dataset.st)S.merge(`salesStaff/${K}/p/${el.dataset.st}`,JSON.stringify({[el.dataset.k]:el.value})).then(()=>{const q=STAFF[el.dataset.st];if(q){q[el.dataset.k]=el.value;syncCode(K,el.dataset.st)}say('sm','اتحفظ ✓')},c=>say('sm',err(c),1));
   else if(el.dataset.io){const {e:p,d,s}=el.dataset,[a,b]=el.parentNode.querySelectorAll('select'),was=slot(W,p,+d,+s);if(a.value===b.value){a.value=was.slice(0,5);b.value=was.slice(6);return say('pm','الخروج زي الدخول',1)}
     save([[p,+d,+s,a.value+'-'+b.value]]);const h=$('cov');if(h)h.innerHTML=hoursBox(rowsOf(inPlan()))}
 });
-root.addEventListener('input',e=>{const i=e.target;if(i.dataset.cd==null)return;PV=[];const L=i.value.split(/[^\d٠-٩]+/).filter(Boolean),n=$(`pv-${i.dataset.cd}-${i.dataset.s}`);n.className='pv2';n.textContent=L.map(c=>byNo(c)?.n||`${c}؟`).join('، ')});
+root.addEventListener('input',e=>{const i=e.target;if(i.dataset.cd==null)return;PV=[];const L=i.value.split(/[^\d٠-٩]+/).filter(Boolean),n=$(`pv-${i.dataset.cd}-${i.dataset.s}`);n.className='pv2';n.textContent=L.map(c=>{const p=byNo(c);return p?p.n+(p.ext?` (${PHN[p.ext]})`:''):`${c}؟`}).join('، ')});
 root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.cd!=null){e.preventDefault();addCodes(e.target)}if(e.key==='Enter'&&e.target.id==='sn')root.querySelector('[data-sadd]').click()});
 // a phone keypad may have no Enter: leaving the box adds what was typed
 root.addEventListener('focusout',e=>{const i=e.target;if(i.dataset?.cd!=null&&i.value.trim()&&i.isConnected)setTimeout(()=>{if(i.isConnected&&i.value.trim())addCodes(i)},250)});
@@ -678,26 +693,27 @@ const num=v=>{const s=String(v||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'
 root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset,has=k=>k in D;
   if(has('w')){W=D.w;delete TX.pm;draw()}
   else if(has('open')){const v=!(PLAN[W]||{}).open;S.merge(`salesPlan/${K}/w/${W}`,JSON.stringify({open:v})).catch(c=>alertMsg(err(c)))}
-  else if(has('copy')){const c=Object.fromEntries(Object.entries(PLAN[wid(wd(W)-7*DAY)].c).filter(([id])=>STAFF[id]&&!STAFF[id].x));b.disabled=true;S.merge(`salesPlan/${K}/w/${W}`,JSON.stringify({c,...stamp()})).then(()=>say('pm','اتنسخ ✓ راجعه وعدّل اللي محتاج يتغير'),x=>{b.disabled=false;say('pm',err(x),1)})}
-  else if(has('sat')){const ch=[];[0,1,2].forEach(s=>inSlot(W,0,s).filter(p=>STAFF[p.id]&&!p.x).forEach(p=>{for(let d=1;d<7;d++)if(!slot(W,p.id,d,3))ch.push([p.id,d,s,slot(W,p.id,0,s)])}));save(ch,'اتكرر ✓ شيل اللي راحة من كل يوم');draw(true)}
+  else if(has('copy')){const c=Object.fromEntries(Object.entries(PLAN[wid(wd(W)-7*DAY)].c).filter(([id,v])=>STAFF[id]?!STAFF[id].x:v.n));b.disabled=true;S.merge(`salesPlan/${K}/w/${W}`,JSON.stringify({c,...stamp()})).then(()=>say('pm','اتنسخ ✓ راجعه وعدّل اللي محتاج يتغير'),x=>{b.disabled=false;say('pm',err(x),1)})}
+  else if(has('sat')){const ch=[];[0,1,2].forEach(s=>inSlot(W,0,s).filter(p=>!p.x).forEach(p=>{for(let d=1;d<7;d++)if(!slot(W,p.id,d,3))ch.push([p.id,d,s,slot(W,p.id,0,s)])}));save(ch,'اتكرر ✓ شيل اللي راحة من كل يوم');draw(true)}
   else if(has('out')){save([[D.e,+D.d,+D.s,'']]);draw(true)}
   else if(has('ft')){delete TX.fm;FT=D.ft;FX=null;$('form').innerHTML=formBox()}
   else if(has('fx')){FX=null;$('form').innerHTML=formBox()}
   else if(has('sh')){const [d,s]=D.sh.split('|');delete TX.fm;FT='d';FX={d,s:+s,v:-MA.live.days[K][d]['x'+s],e:(shorts().find(x=>x.d===d&&x.s===+s)||{}).e};$('form').innerHTML=formBox();$('form').scrollIntoView({block:'center'});$('fe').focus()}
   else if(has('add')){const p=$('fe').value,date=$('fd').value,why=$('fw').value.trim(),bad=t=>say('fm',t,1);if(!p)return bad('اختار الموظف');if(!/^2027-/.test(date))return bad('التاريخ لازم يكون في 2027');
     const g=FT==='d'&&$('fv').value==='g',v=FT==='o'?num($('fh').value):g?num($('fg').value):+$('fv').value;if(!(v>0))return bad(FT==='o'?'اكتب عدد الساعات':'اكتب المبلغ');if(FT==='o'&&v>24)return bad('عدد الساعات في اليوم مش ممكن يزيد عن 24');if(!why)return bad('اكتب السبب');
-    const r={t:FT,e:p,n:STAFF[p].n,date,v,why,...(FT==='d'?{u:g?'g':'d'}:{}),...(FX?{x:FX.d+'|'+FX.s}:{}),...stamp()},id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);b.disabled=true;
+    const r={t:FT,e:p,n:person(p).n,date,v,why,...(FT==='d'?{u:g?'g':'d'}:{}),...(FX?{x:FX.d+'|'+FX.s}:{}),...stamp()},id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);b.disabled=true;
     try{await S.set(`salesHr/${K}/i/${id}`,JSON.stringify(r));FX=null;M=+date.slice(5,7)-1;const L=weeksOf(M);if(!L.includes(W))W=L[0];frame();b.blur();$('form').innerHTML='';draw();say('fm',`اتسجل: ${r.n}، ${amt(r)}.`)}catch(c){b.disabled=false;bad(err(c))}}
   else if(has('rm')||has('sx')){if(!D.sure){D.sure=1;b.textContent='متأكد؟ دوس تاني';return}
-    (has('rm')?S.del(`salesHr/${K}/i/${D.rm}`):S.merge(`salesStaff/${K}/p/${D.sx}`,JSON.stringify({x:true}))).catch(c=>alertMsg(err(c)))}
-  else if(has('sadd')){const n=$('sn').value.trim().replace(/\s+/g,' ');if(!n)return say('sm','اكتب اسم الموظف',1);const old=staff().find(p=>p.n===n);if(old&&!old.x)return say('sm','الاسم ده موجود في الفرع',1);const no=num($('sx').value),o=active().find(p=>p.no===no);if(!(Number.isInteger(no)&&no>0))return say('sm','اكتب رقم الموظف',1);if(o)return say('sm',`الرقم ده مع ${o.n}`,1);const f=$('sf').value,t=$('st').value;if(!f||!t)return say('sm','اكتب بداية ونهاية الشيفت',1);if(f===t)return say('sm','بداية ونهاية الشيفت زي بعض',1);
+    (has('rm')?S.del(`salesHr/${K}/i/${D.rm}`):S.merge(`salesStaff/${K}/p/${D.sx}`,JSON.stringify({x:true})).then(()=>{const q=STAFF[D.sx];if(q){q.x=true;syncCode(K,D.sx)}})).catch(c=>alertMsg(err(c)))}
+  else if(has('sadd')){const n=$('sn').value.trim().replace(/\s+/g,' ');if(!n)return say('sm','اكتب اسم الموظف',1);const old=staff().find(p=>p.n===n);if(old&&!old.x)return say('sm','الاسم ده موجود في الفرع',1);const no=num($('sx').value),o=active().find(p=>p.no===no);if(!(Number.isInteger(no)&&no>0))return say('sm','اكتب كود الموظف',1);if(o)return say('sm',`الكود ده مع ${o.n}`,1);const oc=String(no)!==$('sx').dataset.auto&&CODES&&CODES[no];if(oc&&!(old&&oc.id===old.id))return say('sm',`الكود ده مستخدم${oc.n?' مع '+oc.n:''}${oc.k?' في '+(PHN[oc.k]||''):''}. أول كود فاضي ${nextNo()}`,1);const f=$('sf').value,t=$('st').value;if(!f||!t)return say('sm','اكتب بداية ونهاية الشيفت',1);if(f===t)return say('sm','بداية ونهاية الشيفت زي بعض',1);
     const id=old?old.id:Date.now().toString(36)+Math.random().toString(36).slice(2,5);b.disabled=true;
-    S.merge(`salesStaff/${K}/p/${id}`,JSON.stringify({n,no,j:$('sj').value,f,t,x:false,o:old?old.o||0:Date.now()})).then(()=>{delete TX.sm;STAFF[id]={...STAFF[id],n,no,j:$('sj').value,f,t,x:false,o:old?old.o||0:Date.now()};$('team').innerHTML=staffBox();$('sn').focus()},c=>{b.disabled=false;say('sm',err(c),1)})}
+    const k=K,q={n,j:$('sj').value,f,t,x:false,o:old?old.o||0:Date.now()},auto=String(no)===$('sx').dataset.auto;numbering=true;
+    try{const got=await claim(k,id,q,no,auto);if(!got)throw 'الكود اتاخد، جرّب تاني';await S.merge(`salesStaff/${k}/p/${id}`,JSON.stringify({...q,no:got}));if(old&&CODES&&old.no&&old.no!==got&&(CODES[old.no]||{}).id===id)S.del(`salesCodes/${old.no}`).catch(()=>{});if(k===K){STAFF[id]={...STAFF[id],...q,no:got};delete TX.sm;say('sm',`اتضاف ${n} بكود ${got} ✓`);$('team').innerHTML=staffBox();$('sn').focus()}}catch(z){b.disabled=false;say('sm',err(z),1)}numbering=false}
   else if(has('xp')||has('xh'))book(has('xp'));
 });
 const alertMsg=t=>{$('ld').textContent=t;$('ld').scrollIntoView({block:'center'})};
 function book(plan){const X=window.XLSX,wb=X.utils.book_new(),n=PH.find(p=>p[0]===K)[1],add=(a,s,w)=>{const ws=X.utils.aoa_to_sheet(a);ws['!cols']=w.map(wch=>({wch}));X.utils.book_append_sheet(wb,ws,s)};wb.Workbook={Views:[{RTL:true}]};
-  if(plan){const L=rowsOf(inPlan()),R=n=>Math.round(n*100)/100,G=[];[0,1,2,3].forEach(s=>{const C=DOW.map((_,d)=>inSlot(W,d,s)),n=Math.max(1,...C.map(x=>x.length));for(let i=0;i<n;i++)G.push([i?'':SHN[s]+(s<3?' '+SN[s]:''),...C.map((x,d)=>{const q=x[i];if(!q)return'';const v=slot(W,q.id,d,s);return`${q.no||''} ${q.n}${isH(v)?` (${tm(v.slice(0,5))} – ${tm(v.slice(6))})`:''}`.trim()})])});
+  if(plan){const L=rowsOf(inPlan()),R=n=>Math.round(n*100)/100,G=[];[0,1,2,3].forEach(s=>{const C=DOW.map((_,d)=>inSlot(W,d,s)),n=Math.max(1,...C.map(x=>x.length));for(let i=0;i<n;i++)G.push([i?'':SHN[s]+(s<3?' '+SN[s]:''),...C.map((x,d)=>{const q=x[i];if(!q)return'';const v=slot(W,q.id,d,s);return`${q.no||''} ${q.n}${q.ext?` [${PHN[q.ext]}]`:''}${isH(v)?` (${tm(v.slice(0,5))} – ${tm(v.slice(6))})`:''}`.trim()})])});
     add([['الشيفت',...DOW.map((d,i)=>`${d} ${dm(wd(W)+i*DAY)}`)],...G],'البلان',[16,...DOW.map(()=>32)]);
     const A=L.map(p=>wk(p.id)).filter(w=>w.d),av=k=>A.length?R(A.reduce((a,w)=>a+w[k],0)/A.length):0;
     add([['الرقم','الموظف','الوظيفة',...DOW,'أيام الشغل','ساعات الأسبوع','متوسط اليوم'],...L.map(p=>{const w=wk(p.id);return[p.no||'',p.n,p.j||'',...DOW.map((_,i)=>dayH(p.id,i)?R(dayH(p.id,i)):slot(W,p.id,i,3)?'إجازة':''),w.d,R(w.t),R(w.a)]}),['','متوسط الموظف','',...DOW.map(()=>''),av('d'),av('t'),'']],'الساعات',[8,24,16,...DOW.map(()=>9),11,13,12]);X.writeFile(wb,`بلان ${n} ${dm(wd(W))}.xlsx`);return}
