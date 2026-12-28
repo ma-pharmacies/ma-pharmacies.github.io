@@ -1104,7 +1104,7 @@ function pharm(p){
    <div class="t wide">${monthTable(p)}</div>
    <div class="t wide">${quarterInc(p)}</div>
    <div class="t wide">${lastYear(p)}</div>
-   ${me().pay?`<div class="t wide">${salaries(p)}</div>`:''}
+   ${me().pay&&!me().adm?`<div class="t wide">${salaries(p)}</div>`:''}
   </div></section>`;
 }
 function sales26(){
@@ -2155,7 +2155,7 @@ function render(){hideTip();document.querySelector('.filters').hidden=!!ENTRY[F.
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(F.tab!=='data'&&F.tab!=='adm'&&!ENTRY[F.tab])render();},150);});
 BR.forEach((b,i)=>SAVED.set(b,histDoc(b,i)+payDoc(b)));
 // everyone gets only the tabs that match what the server lets them read
-const off=[].concat(ADM?[]:['acc'],ADM||ME.role==='ccm'?[]:['ccin'],PAY?[]:['sal'],BR.some(b=>SHIFT_BR.includes(b))?[]:['sh'],BR.every(b=>DELIVERY_ONLY.includes(b))?['inv']:[],ADM||['view','ccm'].includes(ME.role)&&BR.some(b=>TG[b])?[]:['adm']);
+const off=[].concat(ADM?[]:['acc'],ADM||ME.role==='ccm'?[]:['ccin'],PAY&&!ME.adm?[]:['sal'],BR.some(b=>SHIFT_BR.includes(b))?[]:['sh'],BR.every(b=>DELIVERY_ONLY.includes(b))?['inv']:[],ADM||['view','ccm'].includes(ME.role)&&BR.some(b=>TG[b])?[]:['adm']);
 off.forEach(t=>document.querySelector(`#tabs [data-t=${t}]`).hidden=true);
 if(!PAY)['kP','kR'].forEach(x=>document.getElementById(x).closest('.t').hidden=true);
 {const h=document.createElement('div');h.id='tgHost';document.getElementById('tgSlot').appendChild(h);TargetApp(h,TARGET,MA);}
@@ -2193,7 +2193,7 @@ function toast(t,bad){let n=document.getElementById('toast');if(!n){n=document.c
     // once, by the owner: move the salaries out of the sales documents
     if(adm&&hist.some(d=>/"sal":/.test(d.rows))){await S.batch(JSON.stringify(hist.flatMap(d=>splitPay(d.id,{b:d.b,o:d.o,rows:JSON.parse(d.rows),inv:JSON.parse(d.inv||'[]'),h:d.h?JSON.parse(d.h):null}))));hist=JSON.parse(await S.list('salesHist'))}
     if(me.pay){const ps=await docs('salesPay',hist.map(d=>d.id));hist.forEach((d,i)=>{const y=ps[i];if(!y)return;const m=JSON.parse(y.rows||'{}');d.rows=JSON.stringify(JSON.parse(d.rows).map(x=>m[x.m]?{...x,sal:m[x.m][0],se:m[x.m][1]}:x));if(d.h&&y.h)d.h=JSON.stringify({...JSON.parse(d.h),...JSON.parse(y.h)})})}
-    const sal=me.pay&&!acc?await docs('salesSal',own):[];
+    const sal=me.pay&&!me.adm&&!acc?await docs('salesSal',own):[];
     const H=Object.fromEntries(hist.map(d=>[d.id,d.h?JSON.parse(d.h):{}])),live={days:{},cc:{},sal:Object.fromEntries(sal.map((d,i)=>[own[i],d&&d.j?JSON.parse(d.j):{}]))};
     const MA={S,me,live,D:tgt.map(t=>({...t,...(H[t.k]||{})})),SHN:Object.fromEntries(tgt.map(t=>[t.k,t.shn])),SHR:Object.fromEntries(tgt.map(t=>[t.k,t.shr])),BASIS:Object.fromEntries(tgt.map(t=>[t.k,(H[t.k]||{}).basis||{}])),
       raw:{source:'Mohamed & Abdelrahman Pharmacies',rows:hist.sort((a,b)=>a.o-b.o).flatMap(d=>JSON.parse(d.rows||'[]')),inv:hist.flatMap(d=>JSON.parse(d.inv||'[]'))}};

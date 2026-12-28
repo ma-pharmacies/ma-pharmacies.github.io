@@ -250,7 +250,7 @@ body.a-set:not(.x-setup) .pick,body.a-set:not(.x-setup) #status,body.a-sales #br
         <div class="perm" id="pS"><h3><label class="ck"><input type="checkbox" id="sOn"> المبيعات</label></h3><div class="in">
           <label class="f">بيدخل على إيه<select id="sRole"><option value="view">يشوف المبيعات والتارجت</option><option value="acc">المحاسب: يسجل البيع اليومي بس</option><option value="ccm">الكول سنتر: يشوف الكول سنتر ويسجل التوصيل</option></select></label>
           <div id="sBrW"><small>الفروع</small><div class="cks" id="sBr"></div></div>
-          <label class="ck" id="sPayW"><input type="checkbox" id="sPay"> يشوف مرتبات الفروع دي</label>
+          <label class="ck" id="sPayW"><input type="checkbox" id="sPay"> يشوف إجمالي مرتبات الفروع دي (المدير يشوفها في Overview وCompare بس)</label>
           <label class="ck" id="sMgrW"><input type="checkbox" id="sMgr"> مدير: يكتب بلان الأسبوع والخصومات والساعات الزيادة</label></div></div>
       </div>
       <div class="bar" style="margin-top:14px"><button class="btn" id="uSaveB">إضافة</button><button class="btn sec" id="uNo" hidden>إلغاء التعديل</button><span class="msg" id="uM" role="status"></span></div></div>
@@ -321,7 +321,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=24';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=25';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
