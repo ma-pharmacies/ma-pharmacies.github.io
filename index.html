@@ -155,7 +155,7 @@ body.a-set:not(.x-setup) .pick,body.a-set:not(.x-setup) #status,body.a-sales #br
   <section data-v="exp" hidden>
     <div class="kpis" id="xK"></div><div id="xUn"></div>
     <div class="card"><h2>الإكسبير</h2><p id="xP">الأصناف المنتهية، واللي هتنتهي قبل ما تلحق تتباع بمعدل بيعها (خلال سنة). الصلاحية من ملفات مخزون أول الشهر، والرصيد بعد خصم اللي اتباع من ساعتها (الأقدم يتباع الأول).</p>
-      <div class="bar" id="xDept"></div><div class="bar" id="xWin"></div><div class="bar"><input class="srch" id="xQ" placeholder="بحث" aria-label="بحث"><button class="btn sec" id="xXls">تحميل Excel</button><span class="msg" id="xMsg"></span></div>
+      <div class="bar" id="xDept"></div><div class="bar" id="xWin"></div><div class="bar" id="xOpt"></div><div class="bar" id="xBulk"></div><div class="bar"><input class="srch" id="xQ" placeholder="بحث" aria-label="بحث"><button class="btn sec" id="xXls">تحميل Excel</button><span class="msg" id="xMsg"></span></div>
       <div class="scroll"><table id="xTbl"></table></div></div>
   </section>
 
@@ -834,7 +834,7 @@ async function saveExp(asof){const fs=[$('fMed').files[0],$('fCos').files[0]].fi
     if(np)await writeChunks(brRef(B.id).collection('items'),[...ITEMS.values()].map(itemRow));}EXPNP=np;const rows=[...m.entries()].map(([c,L])=>[c,L.sort((a,b)=>a[0].localeCompare(b[0]))]);
   const exp=JSON.stringify(rows);await brRef(B.id).update({exp,expAt:asof||today()});B.exp=exp;B.expAt=asof||today();EXPC=null;return rows.length;}
 $('sExp').onclick=async()=>{if(!B)return;const m=$('sExpM');m.className='msg';m.textContent='جاري الحفظ…';try{const n=await saveExp($('sAsof').value);m.className='msg ok';m.textContent=`اتحفظت الصلاحية لـ ${nf0.format(n)} صنف`+(EXPNP?`، واتحدّثت أسعار ${nf0.format(EXPNP)} صنف.`:'.');render();}catch(e){m.className='msg err';m.textContent=e.message||e.code;}};
-let EXPC=null,EXPNP=0;S.xwin=S.xwin||'all';
+let EXPC=null,EXPNP=0;S.xwin=S.xwin||'all';S.xsort=S.xsort||'near';S.xym=S.xym||'';let XSEL=new Set(),XV=[];const xKey=x=>String(x.r.it.code)+'|'+x.ym;
 const EXPW={all:()=>true,exp:x=>x.days<=0,m3:x=>x.days>0&&x.days<=92,m6:x=>x.days>92&&x.days<=183,m12:x=>x.days>183},EXPN={all:'الكل',exp:'منتهي',m3:'خلال 3 شهور',m6:'من 3 لـ 6 شهور',m12:'من 6 لـ 12 شهر'};
 function expRows(){if(!B||!B.exp)return[];const asof=B.expAt||B.refAt||'';const td=lastDate()||today();const RM=new Map(ROWS.map(r=>[String(r.it.code),r]));
   const sold=new Map();DAYS.forEach(d=>{if(d.h||d.date<=asof)return;d.m.forEach((v,c)=>{if(v>0)sold.set(String(c),(sold.get(String(c))||0)+v);});});
@@ -847,18 +847,40 @@ function expRows(){if(!B||!B.exp)return[];const asof=B.expAt||B.refAt||'';const 
       const can=days<=0?0:Math.max(0,per*days-ahead),risk=days<=0?q:Math.max(0,q-can);ahead+=q;
       if(risk>1e-9)out.push({r,ym,days,q,can:Math.min(q,can),risk,cost:risk*(r.it.cost||0),price:risk*(r.it.price||0)});});});
   return out.sort((a,b)=>a.ym.localeCompare(b.ym)||b.cost-a.cost);}
-function renderExp(){renderUn('xUn','exp');if(!B)return;if(!B.exp){$('xK').innerHTML='';$('xWin').innerHTML='';$('xTbl').innerHTML='<tr><td class="empty">مفيش تواريخ صلاحية متسجلة. من «الإعدادات» ← «إعدادات المشتريات» اختار ملفين مخزون أول الشهر واضغط «حفظ تواريخ الصلاحية بس».</td></tr>';return;}
+function renderExp(){renderUn('xUn','exp');if(!B)return;if(!B.exp){$('xK').innerHTML='';$('xWin').innerHTML='';$('xOpt').innerHTML='';$('xBulk').innerHTML='';$('xTbl').innerHTML='<tr><td class="empty">مفيش تواريخ صلاحية متسجلة. من «الإعدادات» ← «إعدادات المشتريات» اختار ملفين مخزون أول الشهر واضغط «حفظ تواريخ الصلاحية بس».</td></tr>';return;}
   const A=expRows().filter(x=>inDept(x.r));const W=EXPW;
   const sum=f=>{const L=A.filter(f);return{n:new Set(L.map(x=>x.r.it.code)).size,c:L.reduce((s,x)=>s+x.cost,0),p:L.reduce((s,x)=>s+x.price,0)};};
   const k=[['exp','منتهي','var(--red)'],['m3','خلال 3 شهور','var(--red)'],['m6','من 3 لـ 6 شهور','var(--amber)'],['m12','من 6 لـ 12 شهر','inherit']].map(([id,l,c])=>{const v=sum(W[id]);return`<div class="kpi"><b style="color:${c}">${nf0.format(MAN?v.p:v.c)}</b><span>${l} · ${nf0.format(v.n)} صنف${MAN?' (جمهور)':' · جمهور '+nf0.format(v.p)}</span></div>`;});
   $('xK').innerHTML=k.join('')+outKpi('exp');$('xXls').hidden=MAN;
   $('xWin').innerHTML=[['all','الكل'],['exp','منتهي'],['m3','خلال 3 شهور'],['m6','3 لـ 6 شهور'],['m12','6 لـ 12 شهر']].map(([id,l])=>`<button class="chip ${S.xwin===id?'on':''}" data-w="${id}">${l} (${id==='all'?A.length:A.filter(W[id]).length})</button>`).join('');
   $('xWin').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.xwin=b.dataset.w;renderExp();});$('xXls').textContent=`تحميل Excel (${EXPN[S.xwin]})`;
-  const q=$('xQ').value.trim().toLowerCase();const V=A.filter(x=>(S.xwin==='all'||W[S.xwin](x))&&matchQ(x.r,q));
+  const q=$('xQ').value.trim().toLowerCase();const V0=A.filter(x=>(S.xwin==='all'||W[S.xwin](x))&&matchQ(x.r,q));
+  // expiry month: one month, or every month up to and including it
+  const YM=[...new Set(V0.map(x=>x.ym))].sort();if(S.xym&&!YM.includes(S.xym.replace(/^<=/,''))&&!S.xym.startsWith('<='))S.xym='';
+  const ymOk=x=>!S.xym||(S.xym.startsWith('<=')?x.ym<=S.xym.slice(2):x.ym===S.xym);const V=V0.filter(ymOk);
+  const SRT={near:(a,b)=>a.ym.localeCompare(b.ym)||a.r.it.name.localeCompare(b.r.it.name),far:(a,b)=>b.ym.localeCompare(a.ym)||a.r.it.name.localeCompare(b.r.it.name),val:(a,b)=>(MAN?b.price-a.price:b.cost-a.cost)||a.ym.localeCompare(b.ym)};V.sort(SRT[S.xsort]||SRT.near);
+  const ymL=ym=>`${ym.slice(5)}/${ym.slice(0,4)}`,cnt=f=>V0.filter(f).length;
+  $('xOpt').innerHTML=`<label style="display:flex;gap:6px;align-items:center">شهر الصلاحية <select id="xYm" style="height:36px;border-radius:10px;border:1px solid var(--line);padding:0 8px"><option value="">كل الشهور (${V0.length})</option>${YM.map(ym=>`<option value="${ym}"${S.xym===ym?' selected':''}>${ymL(ym)} بس (${cnt(x=>x.ym===ym)})</option>`).join('')}${YM.map(ym=>`<option value="<=${ym}"${S.xym==='<='+ym?' selected':''}>لحد ${ymL(ym)} (${cnt(x=>x.ym<=ym)})</option>`).join('')}</select></label><span style="color:var(--mut);margin-inline-start:8px">ترتيب:</span>`+[['near','الأقرب صلاحية الأول'],['far','الأبعد الأول'],['val','الأعلى قيمة']].map(([k,l])=>`<button class="chip ${S.xsort===k?'on':''}" data-s="${k}">${l}</button>`).join('');
+  $('xYm').onchange=e=>{S.xym=e.target.value;renderExp();};$('xOpt').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{S.xsort=b.dataset.s;renderExp();});
+  // ticked rows stay ticked only while they're still on the list
+  XV=V.slice(0,1500);{const vis=new Set(XV.map(xKey));XSEL=new Set([...XSEL].filter(k=>vis.has(k)));}
+  renderXBulk();
   $('xP').dataset.n=V.length;
-  $('xTbl').innerHTML='<thead><tr><th>الصنف</th><th>القسم</th><th>النوع</th><th>الصلاحية</th><th class="n">الكمية</th><th class="n">هيتباع منها لحد الصلاحية</th><th class="n">في خطر</th>'+(MAN?'':'<th class="n">التكلفة</th>')+'<th class="n">الجمهور</th><th>طلع أو اتحوّل</th></tr></thead><tbody>'+
-    (V.slice(0,1500).map(x=>`<tr><td class="nm">${esc(x.r.it.name)} <small style="color:var(--mut)">${esc(x.r.it.code)}</small></td><td>${DEPT[grp(x.r.it)]}</td><td>${CLS[x.r.c]?`<span class="tag ${CLS[x.r.c][1]}">${CLS[x.r.c][0]}</span>`:''}</td><td style="color:${x.days<=0?'var(--red)':'inherit'}">${x.ym.slice(5)}/${x.ym.slice(0,4)}${x.days<=0?' (منتهي)':''}</td><td class="n">${fq(x.q)}</td><td class="n">${fq(+x.can.toFixed(2))}</td><td class="n q">${fq(+x.risk.toFixed(2))}</td>${MAN?'':`<td class="n">${nf0.format(x.cost)}</td>`}<td class="n">${nf0.format(x.price)}</td>${mkCell('exp',x.r.it,x.q,x.ym)}</tr>`).join('')||'<tr><td colspan="10" class="empty">مفيش أصناف في خطر</td></tr>')+'</tbody>';}
+  $('xTbl').innerHTML='<thead><tr><th><input type="checkbox" id="xAll" aria-label="علّم الكل"'+(XV.length&&XV.every(x=>XSEL.has(xKey(x)))?' checked':'')+'></th><th>الصنف</th><th>القسم</th><th>النوع</th><th>الصلاحية</th><th class="n">الكمية</th><th class="n">هيتباع منها لحد الصلاحية</th><th class="n">في خطر</th>'+(MAN?'':'<th class="n">التكلفة</th>')+'<th class="n">الجمهور</th><th>طلع أو اتحوّل</th></tr></thead><tbody>'+
+    (XV.map((x,i)=>`<tr><td><input type="checkbox" class="xs" data-i="${i}"${XSEL.has(xKey(x))?' checked':''} aria-label="اختار"></td><td class="nm">${esc(x.r.it.name)} <small style="color:var(--mut)">${esc(x.r.it.code)}</small></td><td>${DEPT[grp(x.r.it)]}</td><td>${CLS[x.r.c]?`<span class="tag ${CLS[x.r.c][1]}">${CLS[x.r.c][0]}</span>`:''}</td><td style="color:${x.days<=0?'var(--red)':'inherit'}">${x.ym.slice(5)}/${x.ym.slice(0,4)}${x.days<=0?' (منتهي)':''}</td><td class="n">${fq(x.q)}</td><td class="n">${fq(+x.can.toFixed(2))}</td><td class="n q">${fq(+x.risk.toFixed(2))}</td>${MAN?'':`<td class="n">${nf0.format(x.cost)}</td>`}<td class="n">${nf0.format(x.price)}</td>${mkCell('exp',x.r.it,x.q,x.ym)}</tr>`).join('')||'<tr><td colspan="11" class="empty">مفيش أصناف في خطر</td></tr>')+'</tbody>';}
 $('xQ').oninput=()=>renderExp();
+// pick several expiry rows and send all of them to the expiry store in one go
+function renderXBulk(){const L=XV.filter(x=>XSEL.has(xKey(x))),q=L.reduce((s,x)=>s+x.q,0),v=L.reduce((s,x)=>s+x.q*((MAN?x.r.it.price:x.r.it.cost)||0),0);
+  $('xBulk').innerHTML=`<button class="btn sec" id="xSelAll" style="height:36px">${XV.length&&L.length===XV.length?'شيل التعليم':'علّم كل اللي ظاهر ('+nf0.format(XV.length)+')'}</button>`+(L.length?`<span><b>${nf0.format(L.length)}</b> صنف · ${fq(+q.toFixed(2))} علبة · ${nf0.format(v)} ج${MAN?' جمهور':' تكلفة'}</span><button class="btn" id="xGo">حوّل المحدد كله لمخزن الإكسبير</button><span class="msg" id="xBM"></span>`:'<span style="color:var(--mut)">علّم الأصناف اللي طلعت من الجدول تحت وحوّلها مرة واحدة</span>');
+  $('xSelAll').onclick=()=>{if(XV.length&&XV.every(x=>XSEL.has(xKey(x))))XSEL.clear();else XV.forEach(x=>XSEL.add(xKey(x)));renderExp();};
+  const g=$('xGo');if(g)g.onclick=()=>{if(!g.dataset.sure){g.dataset.sure=1;g.textContent=`متأكد؟ هيتعلّم ${nf0.format(L.length)} صنف (${fq(+q.toFixed(2))} علبة) إنهم راحوا مخزن الإكسبير`;return;}xBulkGo(L);};}
+$('xTbl').addEventListener('change',e=>{const c=e.target;if(c.id==='xAll'){if(c.checked)XV.forEach(x=>XSEL.add(xKey(x)));else XSEL.clear();renderExp();return;}
+  if(!c.classList.contains('xs'))return;const x=XV[+c.dataset.i];if(!x)return;if(c.checked)XSEL.add(xKey(x));else XSEL.delete(xKey(x));const a=$('xAll');if(a)a.checked=XV.length&&XV.every(y=>XSEL.has(xKey(y)));renderXBulk();});
+function xBulkGo(L){const g=$('xGo'),m=$('xBM'),bid=B.id;if(!L.length)return;g.disabled=true;m.className='msg';m.textContent='جاري الحفظ…';
+  const day=today(),t=Date.now(),c={},xs=[];L.forEach((x,i)=>{const it=x.r.it,key=t.toString(36)+'_'+i+'_'+it.code,v={kind:'exp',code:it.code,n:it.name,q:+x.q.toFixed(3),how:'xw',to:'',ton:'مخزن الإكسبير',ym:x.ym,p:it.price||0,by:me,u:MYNAME||'',t};c[key]=v;xs.push({...v,key,date:day,from:bid});});
+  mvq=mvq.then(async()=>{try{await brRef(bid).collection('out').doc(day).update({date:day,c});MV.key='';XSEL.clear();if(B&&B.id===bid){xs.forEach(x=>OUTL.push(x));applyOut(xs,BAL,SEENB,-1);render();}
+      const m2=$('xBM')||$('xMsg');if(m2){m2.className='msg ok';m2.textContent=`اتعلّم ${nf0.format(xs.length)} صنف إنهم راحوا مخزن الإكسبير ✓`;}}
+    catch(z){g.disabled=false;g.textContent='حوّل المحدد كله لمخزن الإكسبير';delete g.dataset.sure;m.className='msg err';m.textContent=/مسموح|permission|invalid_argument/.test(z.message||z.code||'')?'مش مسموح لك تعلّم':'محصلش حفظ: '+(z.message||z.code);}});}
 // the download follows the period button that's on (and the department and search), named after it
 $('xXls').onclick=()=>{const w=S.xwin||'all',q=$('xQ').value.trim().toLowerCase();const L=expRows().filter(x=>inDept(x.r)&&EXPW[w](x)&&matchQ(x.r,q));
   saveXlsx(`اكسبير_${B?.name||''}_${EXPN[w].replace(/ /g,'_')}.xlsx`,[['الفترة','الكود','الصنف','القسم','النوع','الصلاحية','الكمية','هيتباع لحد الصلاحية','في خطر','التكلفة','الجمهور']].concat(L.map(x=>[Object.keys(EXPN).find(k=>k!=='all'&&EXPW[k](x))&&EXPN[Object.keys(EXPN).find(k=>k!=='all'&&EXPW[k](x))],x.r.it.code,x.r.it.name,DEPT[grp(x.r.it)],CLS[x.r.c]?.[0]||'',x.ym,x.q,+x.can.toFixed(2),+x.risk.toFixed(2),Math.round(x.cost),Math.round(x.price)])));};
