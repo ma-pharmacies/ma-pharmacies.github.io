@@ -258,6 +258,7 @@ body.m-data .banner,body.m-data .filters,body.m-data .bar2,body.m-data .foot{dis
         <div class="th"><div class="tt" id="cChT"></div><div class="leg" id="cLeg"></div></div>
         <div class="chart" id="cChart"></div>
       </div>
+      <div class="t wide" id="cSalB" hidden><div class="th"><div class="tt" id="cSalT"></div><div class="leg" id="cSalN"></div></div><div class="tbl"><table id="cSal"></table></div><div class="tbl" id="cSalMW" style="margin-top:14px"><table id="cSalM"></table></div></div>
       <div class="t wide"><div class="th"><div class="tt" id="cT1T"></div></div><div class="tbl"><table id="cT1"></table></div></div>
       <div class="t wide"><div class="th"><div class="tt" id="cT2T"></div></div><div class="tbl"><table id="cT2"></table></div></div>
     </div>
@@ -1689,6 +1690,19 @@ function cmpTableN(el,first,heads,rows,m,tot,click){
     rows.map(r=>`<tr${r.click?` class="click" data-b="${r.click}"`:''}><td>${r.sw?`<span class="sw" style="background:${r.sw}"></span>`:''}${r.l}</td>${heads.map((_,i)=>cell(r,i)).join('')}${ch.map(x=>chc(r,x)).join('')}</tr>`).join('')+
     (tot?`<tr class="tot"><td>${tot.l}</td>${heads.map((_,i)=>cell(tot,i)).join('')}${ch.map(x=>chc(tot,x)).join('')}</tr>`:'')+'</tbody>';
   el.querySelectorAll('tr.click').forEach(r=>r.onclick=()=>{F.br.clear();F.br.add(r.dataset.b);buildFilters();render();});}
+// salaries in the Compare tab: the total and what it is made of, for the same periods as the rest of the tab
+const SPL=['Doctors','Delivery','Admin & stock'];
+function salSplit(brs,months,like){const o={t:0,p:[0,0,0],n:0,miss:0,est:false,s:mv(agg(brs,months,like),'salp')};
+  brs.forEach(b=>months.forEach(k=>{const x=IDX.get(b+'|'+k);if(!hasS(x)||x.sal==null||(like!=null&&!hasS(IDX.get(b+'|'+key(like,mOf(k))))))return;o.n++;o.t+=x.sal;if(x.se)o.est=true;
+    const v=MA.split[b+'|'+k];if(v&&Math.abs(d3.sum(v)-x.sal)<5)v.forEach((z,i)=>o.p[i]+=z);else o.miss++}));return o}
+function salBox(brs,heads,L,months){const box=document.getElementById('cSalB');box.hidden=!PAY||!L.some(o=>o.n);if(box.hidden)return;const n=L.length,m=MET.sal,no='—';
+  const part=(o,i)=>o.n&&!o.miss?o.p[i]:null,tot=o=>o.n?o.t:null,c=v=>v==null?no:fmt(v,'egp',1).replace('EGP ',''),e=o=>o.est?'<span class="est">est</span>':'';
+  const df=(a,b)=>a==null||b==null?`<td>${no}</td><td>${no}</td>`:`<td>${a-b>=0?'+':'−'}${c(Math.abs(a-b))}</td><td>${b?delta(a,b,m):no}</td>`;
+  const row=(l,f,cl,ex)=>{const v=L.map(f);return`<tr${cl?` class="${cl}"`:''}><td>${l}</td>${v.map((x,i)=>`<td>${c(x)}${x!=null&&v!==null?e(L[i]):''}${ex&&x!=null&&L[i].t?` <span class="muted" style="font-size:.85em">(${fmt(x/L[i].t,'pct')})</span>`:''}</td>`).join('')}${n>1?df(v[n-1],v[n-2]):''}</tr>`};
+  document.getElementById('cSalT').textContent='Salaries breakdown · '+brLabel(brs);document.getElementById('cSalN').textContent='EGP · small % = share of the total salaries';
+  document.getElementById('cSal').innerHTML=`<thead><tr><th>Salaries</th>${heads.map(h=>`<th>${h}</th>`).join('')}${n>1?`<th>Difference</th><th>${heads[n-1]} vs ${heads[n-2]}</th>`:''}</tr></thead><tbody>${SPL.map((l,i)=>row(l,o=>part(o,i),'',1)).join('')}${row('Total salaries',tot,'tot')}<tr><td>% of sales</td>${L.map(o=>`<td>${fmt(o.n?o.s:null,'pct')}</td>`).join('')}${n>1?`<td></td><td>${L[n-1].s!=null&&L[n-2].s!=null?delta(L[n-1].s,L[n-2].s,MET.salp):no}</td>`:''}</tr></tbody>`;
+  const w=document.getElementById('cSalMW');w.hidden=!months;if(!months)return;const [a,b]=months.ys.length>1?months.ys.slice(-2):[null,months.ys[0]],Y=a==null?[b]:[a,b];
+  document.getElementById('cSalM').innerHTML=`<thead><tr><th rowspan="2">Month</th>${['Total',...SPL].map(h=>`<th colspan="${Y.length}" style="text-align:center">${h}</th>`).join('')}</tr><tr>${['Total',...SPL].map(()=>Y.map(y=>`<th>${y}</th>`).join('')).join('')}</tr></thead><tbody>${months.nums.map(mm=>{const O=Y.map(y=>salSplit(brs,[key(y,mm)],y===b?null:b));return`<tr><td>${MF[mm-1]}</td>${O.map(o=>`<td><b>${c(tot(o))}</b>${o.n?e(o):''}</td>`).join('')}${SPL.map((_,i)=>O.map(o=>`<td>${c(part(o,i))}</td>`).join('')).join('')}</tr>`}).join('')}</tbody>`}
 function renderCompare(){
   fillCmpControls();
   const brs=selBr(),m=MET[F.cMetric],k=F.cMetric;
@@ -1709,6 +1723,7 @@ function renderCompare(){
     document.getElementById('cChT').textContent=`${m.l} by month · ${ys.join(' vs ')}`;
     document.getElementById('cLeg').innerHTML=ys.map(y=>`<span><i class="sq" style="background:${yc(y)}"></i>${y}</span>`).join('');
     barChart(document.getElementById('cChart'),{labels:MN,series:ys.map((y,i)=>({name:String(y),color:yc(y),values:mvals[i]})),f:m.f,tipTitle:i=>MF[i]});
+    salBox(brs,ys.map(String),ys.map(y=>salSplit(brs,nums.map(mm=>key(y,mm)),y===L?null:L)),{ys,nums});
     document.getElementById('cT1T').textContent='Month by month';
     cmpTableN(document.getElementById('cT1'),'Month',ys.map(String),d3.range(12).map(i=>({l:MF[i],v:mvals.map(a=>a[i]),e:ys.map(y=>isSal(k)&&agg(brs,[key(y,i+1)]).salEst)})),m,
       {l:nums.length===12?'Total':`Total (${rl})`,v:os.map(o=>mv(o,k))});
@@ -1728,6 +1743,7 @@ function renderCompare(){
     document.getElementById('cChT').textContent=`${m.l} by branch · ${hd.join(' vs ')}`;
     document.getElementById('cLeg').innerHTML=hd.map((h,i)=>`<span><i class="sq" style="background:${cols[i]}"></i>${h}</span>`).join('');
     barChart(document.getElementById('cChart'),{labels:brs.map(nice),series:ks.map((kk,i)=>({name:hd[i],color:cols[i],values:vals[i]})),f:m.f});
+    salBox(brs,hd,ks.map(kk=>salSplit(brs,[kk])),null);
     document.getElementById('cT1T').textContent='Each branch';
     cmpTableN(document.getElementById('cT1'),'Branch',hd,brs.map((b,j)=>({l:nice(b),sw:COLOR[b],click:b,v:vals.map(a=>a[j])})),m,brs.length>1?{l:'Total',v:os.map(o=>mv(o,k))}:null);
     document.getElementById('cT2T').textContent='All measures · '+brLabel(brs);
@@ -2285,10 +2301,10 @@ function toast(t,bad){let n=document.getElementById('toast');if(!n){n=document.c
     if(!tgt.length&&!hist.length){fail('لسه مفيش بيانات مبيعات','كلّم الأدمن يرفع بيانات المبيعات الأول.');return}
     // once, by the owner: move the salaries out of the sales documents
     if(adm&&hist.some(d=>/"sal":/.test(d.rows))){await S.batch(JSON.stringify(hist.flatMap(d=>splitPay(d.id,{b:d.b,o:d.o,rows:JSON.parse(d.rows),inv:JSON.parse(d.inv||'[]'),h:d.h?JSON.parse(d.h):null}))));hist=JSON.parse(await S.list('salesHist'))}
-    if(me.pay){const ps=await docs('salesPay',hist.map(d=>d.id));hist.forEach((d,i)=>{const y=ps[i];if(!y)return;const m=JSON.parse(y.rows||'{}');d.rows=JSON.stringify(JSON.parse(d.rows).map(x=>m[x.m]?{...x,sal:m[x.m][0],se:m[x.m][1]}:x));if(d.h&&y.h)d.h=JSON.stringify({...JSON.parse(d.h),...JSON.parse(y.h)})})}
+    const split={};if(me.pay){const ps=await docs('salesPay',hist.map(d=>d.id));hist.forEach((d,i)=>{const y=ps[i];if(!y)return;Object.entries(JSON.parse(y.sp||'{}')).forEach(([m,v])=>split[d.b+'|'+m]=v);const h=y.h?JSON.parse(y.h):{},R=JSON.parse(y.rows||'{}');if(h.sdoc&&h.sdel)h.sdoc.forEach((v,j)=>{const m='2026-'+String(j+1).padStart(2,'0'),t=R[m]&&R[m][0];if(!split[d.b+'|'+m]&&t!=null)split[d.b+'|'+m]=[v,h.sdel[j],t-v-h.sdel[j]]})});hist.forEach((d,i)=>{const y=ps[i];if(!y)return;const m=JSON.parse(y.rows||'{}');d.rows=JSON.stringify(JSON.parse(d.rows).map(x=>m[x.m]?{...x,sal:m[x.m][0],se:m[x.m][1]}:x));if(d.h&&y.h)d.h=JSON.stringify({...JSON.parse(d.h),...JSON.parse(y.h)})})}
     const sal=me.pay&&!me.adm&&!acc?await docs('salesSal',own):[];
     const H=Object.fromEntries(hist.map(d=>[d.id,d.h?JSON.parse(d.h):{}])),live={days:{},cc:{},sal:Object.fromEntries(sal.map((d,i)=>[own[i],d&&d.j?JSON.parse(d.j):{}]))};
-    const MA={S,me,live,D:tgt.map(t=>({...t,...(H[t.k]||{})})),SHN:Object.fromEntries(tgt.map(t=>[t.k,t.shn])),SHR:Object.fromEntries(tgt.map(t=>[t.k,t.shr])),BASIS:Object.fromEntries(tgt.map(t=>[t.k,(H[t.k]||{}).basis||{}])),
+    const MA={S,me,live,split,D:tgt.map(t=>({...t,...(H[t.k]||{})})),SHN:Object.fromEntries(tgt.map(t=>[t.k,t.shn])),SHR:Object.fromEntries(tgt.map(t=>[t.k,t.shr])),BASIS:Object.fromEntries(tgt.map(t=>[t.k,(H[t.k]||{}).basis||{}])),
       raw:{source:'Mohamed & Abdelrahman Pharmacies',rows:hist.sort((a,b)=>a.o-b.o).flatMap(d=>JSON.parse(d.rows||'[]')),inv:hist.flatMap(d=>JSON.parse(d.inv||'[]'))}};
     // live figures: closings of my pharmacies and the call center deliveries that reach them
     const days=me.role==='ccm'?[]:own.filter(k=>k!=='cc'),cc=own.includes('cc')?PH:own,seen=[];
