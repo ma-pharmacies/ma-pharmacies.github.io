@@ -104,7 +104,6 @@ body.a-set:not(.x-setup) .pick,body.a-set:not(.x-setup) #status,body.a-sales #br
     <button data-t="over">الزيادة</button>
     <button data-t="tot">الإجماليات</button>
     <button data-t="tr">التحويلات</button>
-    <button data-t="mv">اللي طلع واتحوّل</button>
     <button data-t="up">رفع الشيت اليومي</button>
     <button data-t="log">سجل الطلبات</button>
     <button data-t="next">مراجعة الشهر</button>
@@ -135,7 +134,7 @@ body.a-set:not(.x-setup) .pick,body.a-set:not(.x-setup) #status,body.a-sales #br
   </section>
 
   <section data-v="dead" hidden>
-    <div class="kpis" id="dK"></div>
+    <div class="kpis" id="dK"></div><div id="dUn"></div>
     <div class="card"><h2>الأصناف الراكدة</h2><p>مفيش منها بيع خالص في الفترة، ومحتاجة تتحوّل لفرع تاني أو ترجع للمورد وتتشال من الرصيد.</p>
       <div class="bar" id="dDept"></div><div class="bar"><input class="srch" id="dQ" placeholder="بحث" aria-label="بحث"><button class="btn sec" id="dXls">تحميل Excel</button></div>
       <div class="scroll"><table id="dTbl"></table></div><button class="btn sec more" id="dMore" hidden>عرض المزيد</button></div>
@@ -154,7 +153,7 @@ body.a-set:not(.x-setup) .pick,body.a-set:not(.x-setup) #status,body.a-sales #br
   </section>
 
   <section data-v="exp" hidden>
-    <div class="kpis" id="xK"></div>
+    <div class="kpis" id="xK"></div><div id="xUn"></div>
     <div class="card"><h2>الإكسبير</h2><p id="xP">الأصناف المنتهية، واللي هتنتهي قبل ما تلحق تتباع بمعدل بيعها (خلال سنة). الصلاحية من ملفات مخزون أول الشهر، والرصيد بعد خصم اللي اتباع من ساعتها (الأقدم يتباع الأول).</p>
       <div class="bar" id="xDept"></div><div class="bar" id="xWin"></div><div class="bar"><input class="srch" id="xQ" placeholder="بحث" aria-label="بحث"><button class="btn sec" id="xXls">تحميل Excel</button><span class="msg" id="xMsg"></span></div>
       <div class="scroll"><table id="xTbl"></table></div></div>
@@ -176,14 +175,7 @@ body.a-set:not(.x-setup) .pick,body.a-set:not(.x-setup) #status,body.a-sales #br
     <div class="card"><h2 id="trT">التحويلات من الفروع التانية</h2><p id="trP" style="color:var(--mut)">أصناف محتاجة تتطلب، وموجود منها راكد أو زيادة في فرع تاني: بتتحوّل من الفرع ده بدل ما تتشرى، وبتتشال من الطلب اليومي. المتاح في الفرع التاني = الراكد كله، أو اللي فوق حد الزيادة. لو المتاح أقل من المطلوب بيتحوّل المتاح بس.</p>
       <div class="bar" id="trDept"></div><div class="bar"><input class="srch" id="trQ" placeholder="بحث بالاسم أو الكود" aria-label="بحث"><label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="trHide" checked> إخفاء اللي اتعلّم عليه</label><span class="msg" id="trMsg"></span></div>
       <div id="trL"></div></div>
-  </section>
-
-  <section data-v="mv" hidden>
-    <div class="bar"><label class="f" style="flex-direction:row;align-items:center;gap:8px">اليوم <input type="date" id="mvD"></label><span class="msg" id="mvM"></span></div>
-    <div class="kpis" id="mvK"></div>
-    <div class="card" id="mvAllC"><h2>كل الفروع في اليوم ده</h2><div class="scroll"><table id="mvAll"></table></div></div>
-    <div class="card"><h2 id="mvT">تفاصيل اليوم</h2><p>اللي اتعلّم عليه من الراكد والإكسبير، واللي المشتريات علّمت عليه في التحويلات. القيمة بسعر الجمهور.</p><div class="scroll"><table id="mvTbl"></table></div></div>
-    <div class="card"><h2 id="mvMT">إجمالي كل يوم</h2><div class="scroll"><table id="mvMon"></table></div></div>
+    <div class="card"><h2 id="trST">إجمالي التحويلات من أول الشهر</h2><div class="kpis" id="trS"></div><span class="msg" id="trSM"></span></div>
   </section>
 
   <section data-v="log" hidden>
@@ -332,7 +324,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=37';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=39';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
@@ -557,7 +549,7 @@ function applyTransfers(){TRX=[];ROWS.forEach(r=>r.tr=null);const used=new Map()
     OTH.forEach(b=>{const x=b.av.get(k);if(!x)return;const left=x.a-(used.get(b.id+'|'+k)||0);if(left>0&&(!best||left>best.left))best={b,x,left};});
     if(!best)return;const q=Math.min(r.need,best.left);used.set(best.b.id+'|'+k,(used.get(best.b.id+'|'+k)||0)+q);
     r.tr={src:best.b.id,name:best.b.name,q,why:best.x.why,avail:best.left,obal:best.x.bal,need:r.need};r.need=0;TRX.push(r);});}
-function renderTr(){if(!B)return;$('trT').textContent=`التحويلات لـ ${B.name} من الفروع التانية`;
+function renderTr(){if(!B)return;renderTrSum();$('trT').textContent=`التحويلات لـ ${B.name} من الفروع التانية`;
   if(BR.length<2){$('trL').innerHTML='<p class="empty">مفيش فروع تانية.</p>';return;}
   const skipNote=OTHSKIP.length?`<p class="msg err">مخزن ${OTHSKIP.map(esc).join(' و ')} مش داخل في التحويلات لحد ما يتعمله إعداد بالمبيعات التفصيلية (من غيرها البرنامج مش عارف إيه الراكد وإيه اللي بيتباع).</p>`:'';
   const q=$('trQ').value.trim().toLowerCase(),hide=$('trHide').checked;const L=TRX.filter(r=>inDept(r)&&matchQ(r,q)&&!(hide&&r.tr.done));
@@ -681,7 +673,7 @@ function toggle(cb){if(MAN){cb.checked=!cb.checked;return;}const code=cb.dataset
       if(on)await ref.update({c:{[code]:ent}});
       else{const cur=Object.assign({},(await ref.get()).data()?.c||{});delete cur[code];await ref.set({date:day,c:cur});}
       if(cb.dataset.tr){const id=B.id+'|'+day+'|'+code,q=+cb.dataset.q,k=ITEMS.has(+code)?+code:code;
-        await moveStock(B.id,id,k,q,on);await moveStock(cb.dataset.tr,id,k,-q,on);
+        await moveStock(B.id,id,k,q,on);await moveStock(cb.dataset.tr,id,k,-q,on);if(MV.busy)MV.key='';else if(MV.key){MV.L=MV.L.filter(x=>!(x.kind==='buy'&&x.to===B.id&&x.doc===day&&String(x.code)===String(code)));if(on)MV.L.push({kind:'buy',code,q,how:'tr',from:cb.dataset.tr,to:B.id,date:today(),doc:day,p:0,t:Date.now()});}
         BAL.set(k,+((BAL.get(k)||0)+(on?q:-q)).toFixed(3));const o=OTH.find(b=>b.id===cb.dataset.tr),x=o&&o.av.get(k);if(x){x.a=Math.max(0,x.a+(on?-q:q));x.bal+=on?-q:q;}render();}
       $('oMsg').textContent='';}
     catch(e){if(prevState)CHK[code]=prevState;else delete CHK[code];render();$('oMsg').className='msg err';$('oMsg').textContent=e.code==='invalid_argument'?'مش مسموح لك تعدّل (صلاحية مشاهدة بس)':'مااتحفظش: '+(e.message||e.code);}});}
@@ -698,21 +690,17 @@ let mvq=Promise.resolve();
 // ---- the day's record: marks by hand, and the transfers purchasing ticked
 let MV={key:'',L:[],busy:false};const dOf=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 async function loadMv(mon){MV={key:mon,L:[],busy:true};const a=mon+'-01',L=[];let bad=0;await Promise.all(BR.map(async b=>{(await readOut(b.id,a)).forEach(x=>L.push(x));
-    try{const q=await withTimeout(brRef(b.id).collection('checks').where('date','>=',addDays(a,-7)).get(),30000);q.docs.forEach(d=>{const x=d.data();Object.entries(x.c||{}).forEach(([c,v])=>{if(!v.tr)return;const it=itemOf(c)||{};L.push({kind:'buy',code:c,n:it.name||String(c),q:v.q||0,how:'tr',from:v.tr,to:b.id,date:v.t?dOf(v.t):x.date,p:it.price||0,u:v.n||'',t:v.t||0});});});}catch(e){bad++;}}));
-  if(MV.key!==mon)return;MV={key:mon,L:L.filter(x=>x.date.slice(0,7)===mon),busy:false,bad};if(S.tab==='mv')renderMv();}
-const mvSum=L=>({n:L.length,q:+L.reduce((s,x)=>s+x.q,0).toFixed(2),v:L.reduce((s,x)=>s+x.q*(x.p||0),0)}),mvTx=s=>s.n?`<b>${fq(s.q)}</b> علبة <small style="color:var(--mut)">${nf0.format(s.n)} صنف · ${nf0.format(s.v)} ج</small>`:'<span style="color:var(--mut)">—</span>';
-function renderMv(){if(!B)return;const i=$('mvD');if(!i.value)i.value=today();const day=i.value,mon=day.slice(0,7);if(MV.key!==mon){loadMv(mon);}$('mvM').textContent=MV.busy?'جاري التحميل…':MV.bad?'فيه فرع متحمّلش، حدّث الصفحة':'';
-  const nmB=id=>(BR.find(b=>b.id===id)||{}).name||id,mine=MV.L.filter(x=>x.from===B.id||x.to===B.id),of=(L,id)=>({xw:mvSum(L.filter(x=>x.from===id&&x.how==='xw')),out:mvSum(L.filter(x=>x.from===id&&x.how==='out')),snd:mvSum(L.filter(x=>x.from===id&&x.how==='tr')),rcv:mvSum(L.filter(x=>x.to===id))}),D=mine.filter(x=>x.date===day).sort((a,b)=>b.t-a.t),s=of(D,B.id);
-  $('mvK').innerHTML=[['snd','اتحوّل من '+B.name],['rcv','اتحوّل لـ '+B.name],['xw','راح مخزن الإكسبير'],['out','طلع من الفرع']].map(([k,l])=>`<div class="kpi"><b>${fq(s[k].q)} علبة</b><span>${esc(l)} · ${nf0.format(s[k].n)} صنف · ${nf0.format(s[k].v)} ج</span></div>`).join('');
-  $('mvT').textContent=`تفاصيل ${day} · ${B.name}`;const mayDel=x=>x.kind!=='buy'&&x.from===B.id&&(FULL||x.by===me);
-  $('mvTbl').innerHTML='<thead><tr><th>الصنف</th><th>من</th><th>إلى</th><th class="n">الكمية</th><th class="n">القيمة</th><th>من قايمة</th><th>مين</th><th></th></tr></thead><tbody>'+(D.map(x=>`<tr><td class="nm">${esc(x.n)}${x.ym?` <small style="color:var(--mut)">${x.ym.slice(5)}/${x.ym.slice(0,4)}</small>`:''}</td><td>${esc(nmB(x.from))}</td><td>${x.how==='xw'?'<b>مخزن الإكسبير</b>':x.how==='out'?'طلع من الفرع':esc(nmB(x.to))}</td><td class="n q">${fq(x.q)}</td><td class="n">${x.p?nf0.format(x.q*x.p):'—'}</td><td>${{dead:'الراكد',exp:'الإكسبير',buy:'المشتريات'}[x.kind]||''}</td><td>${esc(x.u||'')}</td><td>${mayDel(x)?`<button class="btn sec" data-un="${esc(x.key)}" style="height:32px">إلغاء</button>`:''}</td></tr>`).join('')||`<tr><td colspan="8" class="empty">${MV.busy?'جاري التحميل…':'مفيش حاجة طلعت أو اتحوّلت في اليوم ده'}</td></tr>`)+'</tbody>';
-  const days=[...new Set(mine.map(x=>x.date))].sort().reverse(),row=(l,L,c)=>{const z=of(L,B.id);return`<tr${c||''}><td>${l}</td><td>${mvTx(z.snd)}</td><td>${mvTx(z.rcv)}</td><td>${mvTx(z.xw)}</td><td>${mvTx(z.out)}</td></tr>`;};
-  $('mvMT').textContent=`إجمالي كل يوم في شهر ${+mon.slice(5)} · ${B.name}`;$('mvMon').innerHTML=`<thead><tr><th>اليوم</th><th>اتحوّل من الفرع</th><th>اتحوّل للفرع</th><th>مخزن الإكسبير</th><th>طلع</th></tr></thead><tbody>${days.map(d=>row(`<a href="#" data-day="${d}">${d}</a>`,mine.filter(x=>x.date===d))).join('')}${days.length?row('<b>الشهر</b>',mine,' style="background:var(--bg,#EEF6F5)"'):'<tr><td colspan="5" class="empty">مفيش لسه</td></tr>'}</tbody>`;
-  $('mvAllC').hidden=!FULL;if(FULL){const A=MV.L.filter(x=>x.date===day);$('mvAll').innerHTML=`<thead><tr><th>الفرع</th><th>اتحوّل منه</th><th>اتحوّل ليه</th><th>مخزن الإكسبير</th><th>طلع</th></tr></thead><tbody>${BR.map(b=>{const z=of(A,b.id);return`<tr><td><b>${esc(b.name)}</b></td><td>${mvTx(z.snd)}</td><td>${mvTx(z.rcv)}</td><td>${mvTx(z.xw)}</td><td>${mvTx(z.out)}</td></tr>`;}).join('')}<tr style="background:var(--bg,#EEF6F5)"><td><b>الإجمالي</b></td><td colspan="2">تحويلات: ${mvTx(mvSum(A.filter(x=>x.how==='tr')))}</td><td>${mvTx(mvSum(A.filter(x=>x.how==='xw')))}</td><td>${mvTx(mvSum(A.filter(x=>x.how==='out')))}</td></tr></tbody>`;}}
-$('mvD').onchange=()=>renderMv();$('mvMon').onclick=e=>{const a=e.target.closest('[data-day]');if(a){e.preventDefault();$('mvD').value=a.dataset.day;renderMv();$('mvT').scrollIntoView({block:'center'});}};
-$('mvTbl').onclick=e=>{const b=e.target.closest('[data-un]');if(!b)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟';return;}const key=b.dataset.un,x=MV.L.find(z=>z.key===key),bid=B.id;if(!x)return;b.disabled=true;
-  mvq=mvq.then(async()=>{try{const ref=brRef(bid).collection('out').doc(x.date),c=Object.assign({},(await ref.get()).data()?.c||{});delete c[key];await ref.set({date:x.date,c});MV.L=MV.L.filter(z=>z.key!==key);if(B&&B.id===bid&&OUTL.some(z=>z.key===key)){OUTL=OUTL.filter(z=>z.key!==key);applyOut([x],BAL,SEENB,1);}render();}catch(z){b.disabled=false;$('mvM').textContent='محصلش: '+(z.message||z.code);}});};
-function renderDead(){deptBar('dDept');const q=$('dQ').value.trim().toLowerCase();
+    try{const q=await withTimeout(brRef(b.id).collection('checks').where('date','>=',addDays(a,-7)).get(),30000);q.docs.forEach(d=>{const x=d.data();Object.entries(x.c||{}).forEach(([c,v])=>{if(!v.tr)return;const it=itemOf(c)||{};L.push({kind:'buy',code:c,n:it.name||String(c),q:v.q||0,how:'tr',from:v.tr,to:b.id,date:v.t?dOf(v.t):x.date,doc:d.id,p:it.price||0,u:v.n||'',t:v.t||0});});});}catch(e){bad++;}}));
+  if(MV.key!==mon)return;MV={key:mon,L:L.filter(x=>x.date.slice(0,7)===mon),busy:false,bad};if(S.tab==='tr')renderTrSum();}
+function renderTrSum(){if(!B)return;const mon=today().slice(0,7);if(MV.key!==mon)loadMv(mon);$('trST').textContent=`إجمالي تحويلات ${B.name} من أول شهر ${+mon.slice(5)} لحد النهارده`;
+  $('trSM').textContent=MV.busy?'':MV.bad?'فيه فرع متحمّلش، حدّث الصفحة':'';const T=MV.L.filter(x=>x.how==='tr'),sum=L=>[fq(+L.reduce((s,x)=>s+x.q,0).toFixed(2)),nf0.format(L.reduce((s,x)=>s+x.q*(x.p||itemOf(x.code)?.price||0),0))];
+  $('trS').innerHTML=[['إلى الفرع',T.filter(x=>x.to===B.id)],['من الفرع',T.filter(x=>x.from===B.id)]].map(([l,L])=>{const[q,v]=sum(L);return`<div class="kpi"><b>${MV.busy?'…':q+' علبة'}</b><span>${l}${MV.busy?'':` · ${v} ج بسعر الجمهور`}</span></div>`;}).join('');}
+// a wrong mark can be taken back from the same tab for a week
+function renderUn(id,kind){const L=OUTL.filter(x=>x.kind===kind&&x.date>=addDays(today(),-7)&&(FULL||x.by===me)).sort((a,b)=>b.t-a.t),el=$(id),open=!!el.querySelector('details[open]');
+  el.innerHTML=L.length?`<details class="note"${open?' open':''}><summary>إلغاء علامة غلط (${nf0.format(L.length)})</summary>${L.map(x=>`<div class="bar" style="margin:6px 0">${esc(x.date.slice(5))} · ${esc(x.n)} · ${fq(x.q)} · ${x.how==='tr'?'اتحوّل لـ '+esc(x.ton):x.how==='xw'?'مخزن الإكسبير':'طلع من الفرع'} <button class="btn sec" data-un="${esc(x.key)}" style="height:32px">إلغاء</button></div>`).join('')}</details>`:'';}
+['dUn','xUn'].forEach(id=>$(id).onclick=e=>{const b=e.target.closest('[data-un]');if(!b)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟';return;}const key=b.dataset.un,x=OUTL.find(z=>z.key===key),bid=B.id;if(!x)return;b.disabled=true;
+  mvq=mvq.then(async()=>{try{const ref=brRef(bid).collection('out').doc(x.date),c=Object.assign({},(await ref.get()).data()?.c||{});delete c[key];await ref.set({date:x.date,c});MV.key='';if(B&&B.id===bid&&OUTL.some(z=>z.key===key)){OUTL=OUTL.filter(z=>z.key!==key);applyOut([x],BAL,SEENB,1);}render();}catch(z){b.disabled=false;b.textContent='محصلش، جرّب تاني';}});});
+function renderDead(){deptBar('dDept');renderUn('dUn','dead');const q=$('dQ').value.trim().toLowerCase();
   const L=ROWS.filter(r=>r.c==='dead'&&r.bal>0&&inDept(r)).sort((a,b)=>b.bal*b.it.cost-a.bal*a.it.cost);const V=L.filter(r=>matchQ(r,q));
   const val=L.reduce((s,r)=>s+r.bal*r.it.cost,0);
   $('dK').innerHTML=`<div class="kpi"><b>${nf0.format(L.length)}</b><span>صنف راكد</span></div><div class="kpi"><b>${nf0.format(MAN?L.reduce((s,r)=>s+r.bal*(r.it.price||0),0):val)}</b><span>${MAN?'قيمتهم بسعر الجمهور':'قيمتهم بالتكلفة'}</span></div>`+outKpi('dead');$('dXls').hidden=MAN;
@@ -821,7 +809,7 @@ function renderMoney(){const el=$('money');if(!FULL||!B||!ITEMS.size){el.hidden=
   const cc=n=>`<small style="font-weight:400;color:var(--mut)"> · تكلفة ${nf0.format(n)}</small>`;
   el.innerHTML=`<span>المخزون بسعر الجمهور<b>${nf0.format(st)}</b>${cc(sc)}</span><span>طلبيات ${mn} بسعر الجمهور<b>${MON.busy?'…':nf0.format(mo)}</b>${MON.busy?'':cc(moc)}</span>${B.lastDay?`<span>منها آخر شيت<b>${nf0.format(td)}</b>${cc(tdc)}</span>`:''}`;}
 function render(){if(B){const ms=(B.lastDay||today()).slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);}compute();remind();renderMoney();saveTrend();
-  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='tr'){deptBar('trDept');renderTr();}else if(S.tab==='ana'){deptBar('aDept');renderAna();}else if(S.tab==='exp'){deptBar('xDept');renderExp();}else if(S.tab==='mv')renderMv();else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();}else if(S.tab==='users')renderUsers();else if(S.tab==='up')renderUpList();
+  if(S.tab==='order'){deptBar('oDept');renderOrder();}else if(S.tab==='dead')renderDead();else if(S.tab==='tr'){deptBar('trDept');renderTr();}else if(S.tab==='ana'){deptBar('aDept');renderAna();}else if(S.tab==='exp'){deptBar('xDept');renderExp();}else if(S.tab==='over')renderOver();else if(S.tab==='tot')renderTot();else if(S.tab==='next')renderNext();else if(S.tab==='log')renderLog();else if(S.tab==='setup'){renderRules();renderFix();}else if(S.tab==='users')renderUsers();else if(S.tab==='up')renderUpList();
   $('sub').textContent=B?`${B.name} · ${ITEMS.size?nf0.format(ITEMS.size)+' صنف':'لسه متعملش إعداد'}`:'صيدليات محمد وعبدالرحمن';}
 
 /* ---------- reading Pharma Pro sheets ---------- */
@@ -859,7 +847,7 @@ function expRows(){if(!B||!B.exp)return[];const asof=B.expAt||B.refAt||'';const 
       const can=days<=0?0:Math.max(0,per*days-ahead),risk=days<=0?q:Math.max(0,q-can);ahead+=q;
       if(risk>1e-9)out.push({r,ym,days,q,can:Math.min(q,can),risk,cost:risk*(r.it.cost||0),price:risk*(r.it.price||0)});});});
   return out.sort((a,b)=>a.ym.localeCompare(b.ym)||b.cost-a.cost);}
-function renderExp(){if(!B)return;if(!B.exp){$('xK').innerHTML='';$('xWin').innerHTML='';$('xTbl').innerHTML='<tr><td class="empty">مفيش تواريخ صلاحية متسجلة. من «الإعدادات» ← «إعدادات المشتريات» اختار ملفين مخزون أول الشهر واضغط «حفظ تواريخ الصلاحية بس».</td></tr>';return;}
+function renderExp(){renderUn('xUn','exp');if(!B)return;if(!B.exp){$('xK').innerHTML='';$('xWin').innerHTML='';$('xTbl').innerHTML='<tr><td class="empty">مفيش تواريخ صلاحية متسجلة. من «الإعدادات» ← «إعدادات المشتريات» اختار ملفين مخزون أول الشهر واضغط «حفظ تواريخ الصلاحية بس».</td></tr>';return;}
   const A=expRows().filter(x=>inDept(x.r));const W=EXPW;
   const sum=f=>{const L=A.filter(f);return{n:new Set(L.map(x=>x.r.it.code)).size,c:L.reduce((s,x)=>s+x.cost,0),p:L.reduce((s,x)=>s+x.price,0)};};
   const k=[['exp','منتهي','var(--red)'],['m3','خلال 3 شهور','var(--red)'],['m6','من 3 لـ 6 شهور','var(--amber)'],['m12','من 6 لـ 12 شهر','inherit']].map(([id,l,c])=>{const v=sum(W[id]);return`<div class="kpi"><b style="color:${c}">${nf0.format(MAN?v.p:v.c)}</b><span>${l} · ${nf0.format(v.n)} صنف${MAN?' (جمهور)':' · جمهور '+nf0.format(v.p)}</span></div>`;});
@@ -1036,8 +1024,14 @@ function nameHas(fname,store){const base=String(fname).replace(/\.[^.]+$/,'');if
   if(/\s/.test(String(store).trim())&&S.length>=4&&skel(base).includes(S))return true;// a two-word store name written as two words in the file name
   if(/\s/.test(String(store).trim())&&String(store).trim().split(/\s+/).some(w=>nameHas(fname,w)))return true;// either word of a two-word store name is enough
   return base.split(/[^A-Za-z\u0600-\u06FF]+/).filter(Boolean).some(t=>{const T=skel(t);if(!T)return false;if(T===S)return true;if(S.length>=3)return T.includes(S)||lev(T,S)<=1;return T.startsWith(S)&&T.length<=S.length+1;});}
+// names that look alike (صبري / صوابي): the sheet belongs to the store its name fits best
+const GENW=/(^|[^A-Za-z])(med|meds|medicine|medicines|cos|cosmo|cosmetics?|stock|sales?|app|dawa|drugs?|daily|sheet)(?![A-Za-z])/gi;
+function nameFit(fname,store){const base=String(fname).replace(/\.[^.]+$/,'').replace(GENW,'$1 ').replace(GENW,'$1 ');if(arN(base).includes(arN(store)))return 3;const S=skel(store);
+  if(S&&base.split(/[^A-Za-z]+/).filter(Boolean).some(t=>skel(t)===S))return 3;return nameHas(base+'.x',store)?1:0;}
+function nameOk(fname,b){const f=nameFit(fname,b.name);return f>0&&!BR.some(o=>o.id!==b.id&&nameFit(fname,o.name)>f);}
+const nameOther=(fname,b)=>BR.filter(o=>o.id!==b.id).map(o=>[nameFit(fname,o.name),o]).filter(x=>x[0]).sort((x,y)=>y[0]-x[0]).map(x=>x[1])[0];
 $('uFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const msg=$('uMsg');msg.textContent='';
-  try{if(B&&!nameHas(f.name,B.name)){const o=BR.find(b=>b.id!==B.id&&nameHas(f.name,b.name));$('uFile').value='';throw new Error(o?`الشيت ده («${f.name}») باين إنه بتاع مخزن ${o.name}، وانت فاتح مخزن ${B.name}. غيّر المخزن من فوق أو اختار الشيت الصح.`:`اسم الشيت لازم يكون فيه اسم المخزن (${B.name}). الشيت ده اسمه «${f.name}»، غيّر اسمه أو اختار الشيت الصح.`);}
+  try{if(B&&!nameOk(f.name,B)){const o=nameOther(f.name,B);$('uFile').value='';throw new Error(o?`الشيت ده («${f.name}») باين إنه بتاع مخزن ${o.name}، وانت فاتح مخزن ${B.name}. غيّر المخزن من فوق أو اختار الشيت الصح.`:`اسم الشيت لازم يكون فيه اسم المخزن (${B.name}). الشيت ده اسمه «${f.name}»، غيّر اسمه أو اختار الشيت الصح.`);}
 UP=parseSales(await readSheet(f));if(!UP.hasBal)throw new Error('الشيت مفيهوش عمود رصيد الفرع');
     const known=[...UP.m.keys()].filter(c=>ITEMS.has(c)).length,sold=[...UP.m.values()].filter(x=>x.sold>0).length;
     // a sheet that has both medicines and cosmetics is saved as one sheet for both departments
@@ -1141,13 +1135,13 @@ window.BUY={go(t){if(t)S.tab=t;else S.tab=BTAB;showTab();}};
 
 /* ---------- tabs, branches, start ---------- */
 // purchasing sees only the daily upload and the daily order; the owner (and editors) see everything
-function applyRole(){const keep=MAN?['order','dead','exp','mv']:['order','up','tr'];$('brSel').disabled=!FULL;$('brSel').title=FULL?'':'علشان تغيّر الفرع اعمل خروج وادخل تاني';// purchasing can't switch stores from the top: they pick one when they open the app
+function applyRole(){const keep=MAN?['order','dead','exp']:['order','up','tr'];$('brSel').disabled=!FULL;$('brSel').title=FULL?'':'علشان تغيّر الفرع اعمل خروج وادخل تاني';// purchasing can't switch stores from the top: they pick one when they open the app
 document.querySelectorAll('#tabs button').forEach(b=>b.hidden=!FULL&&!keep.includes(b.dataset.t));$('brAdd').hidden=!FULL;
   // a purchaser of one department only ever sees and uploads that department
   {const ao=$('uDept').querySelector('option[value=all]');if(ao){ao.hidden=!FULL;ao.disabled=!FULL;}if(!FULL&&$('uDept').value==='all')$('uDept').value='';}
   if(LOCK){S.dept=LOCK;const sel=$('uDept');sel.value=LOCK;sel.disabled=true;[...sel.options].forEach(o=>o.hidden=o.value!==LOCK);}
   if(!FULL&&!keep.includes(S.tab)){S.tab='order';showTab();}}
-function showTab(){if(!FULL&&!(MAN?['order','dead','exp','mv']:['order','up','tr']).includes(S.tab))S.tab='order';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));document.querySelectorAll('main section').forEach(s=>s.hidden=s.dataset.v!==S.tab);render();}
+function showTab(){if(!FULL&&!(MAN?['order','dead','exp']:['order','up','tr']).includes(S.tab))S.tab='order';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));document.querySelectorAll('main section').forEach(s=>s.hidden=s.dataset.v!==S.tab);render();}
 $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{BTAB=S.tab=b.dataset.t;if(S.tab==='log')LOGB=null;showTab();});
 ['oQ','dQ','vQ','nQ','gQ'].forEach(id=>{let t;$(id).oninput=()=>{clearTimeout(t);t=setTimeout(render,200);};});$('oHide').onchange=render;$('nAll').onchange=render;
 $('brSel').onchange=e=>loadBranch(e.target.value).catch(err=>setStatus('مش قادر أحمّل: '+(err.message||err.code),'err'));
