@@ -2296,7 +2296,7 @@ function toast(t,bad){let n=document.getElementById('toast');if(!n){n=document.c
     const mine=me.role==='ccm'?['cc']:every?(acc?PH:[...ALL,'basiouny']):(me.br||[]).filter(k=>!acc||PH.includes(k)),own=mine.filter(k=>ALL.includes(k));
     const docs=async(c,ks)=>JSON.parse(await S.load(JSON.stringify(ks.map(k=>c+'/'+k))));
     let hist=acc?[]:adm?JSON.parse(await S.list('salesHist')):(await docs('salesHist',mine)).map((d,i)=>d&&({...d,id:mine[i]})).filter(Boolean);
-    const NOCC=['mokhles'],tgt=(await docs('salesTgt',own)).filter(Boolean).map(d=>JSON.parse(d.t)).map(t=>NOCC.includes(t.k)?{...t,nocc:true,dt:t.dt.map((v,i)=>v-t.dd[i]),dd:t.dd.map(()=>0),td:t.td.map(()=>0)}:t);
+    const NOCC=['mokhles'],CCUP={sabry:0.0107582,zayed:0.0107582},tgt=(await docs('salesTgt',own)).filter(Boolean).map(d=>JSON.parse(d.t)).map(t=>NOCC.includes(t.k)?{...t,nocc:true,dt:t.dt.map((v,i)=>v-t.dd[i]),dd:t.dd.map(()=>0),td:t.td.map(()=>0)}:CCUP[t.k]?{...t,dt:t.dt.map((v,i)=>v+t.dd[i]*CCUP[t.k]),dd:t.dd.map(v=>v*(1+CCUP[t.k])),td:t.td.map(v=>v*(1+CCUP[t.k]))}:t);
     if(adm&&!hist.length){importScreen(S,box);return}
     if(!tgt.length&&!hist.length){fail('لسه مفيش بيانات مبيعات','كلّم الأدمن يرفع بيانات المبيعات الأول.');return}
     // once, by the owner: move the salaries out of the sales documents
