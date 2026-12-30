@@ -1140,20 +1140,22 @@ function salaries(p){
   <p class="note">الشيت الواحد ممكن يكون فيه كل الفروع. لازم يبقى فيه عمود للشهر، وعمود للصيدلية، وعمود للدكاترة، وعمود للدليفري (زي شيت "تفاصيل" في ملف مرتبات 2026). الشهر اسمه أو رقمه، والصيدلية اسمها (صبري، نهى، زايد، نظمي، مخلص، كول سنتر). الشهر اللي في الشيت بيحل مكان القديم.</p>`;
 }
 function lastYear(p){
+  const d11=a=>sum(a.slice(0,11))/334;// the closed months only, so it equals the Overview figure
   const t25=sum(p.s25),t26=sum(p.s26),i25=sum(p.i25),i26=sum(p.i26),d25=sum(p.d25),d26=sum(p.d26),g=t26/t25-1;
-  const mg=p.s26.map((v,m)=>p.s25[m]?v/p.s25[m]-1:0),hi=mg.indexOf(Math.max(...mg)),lo=mg.indexOf(Math.min(...mg));
+  const G6=p.cc?p.s26:p.i26,G5=p.cc?p.s25:p.i25,hf=(a,b,x,y)=>sum(a.slice(x,y))/sum(b.slice(x,y))-1;// growth is read on in-store sales; the call center would hide it
+  const mg=G6.map((v,m)=>G5[m]?v/G5[m]-1:0),hi=mg.indexOf(Math.max(...mg)),lo=mg.indexOf(Math.min(...mg));
   const best=p.s26.indexOf(Math.max(...p.s26));
-  const h1=sum(p.s26.slice(0,6))/sum(p.s25.slice(0,6))-1,h2=sum(p.s26.slice(6))/sum(p.s25.slice(6))-1;
+  const h1=hf(G6,G5,0,6),h2=hf(G6,G5,6,12),t1=hf(p.s26,p.s25,0,6),t2=hf(p.s26,p.s25,6,12),both=!p.cc&&!p.nocc;
   const tg11=sum(p.tg26.slice(0,11)),ach=(p.cc?sum(p.s26.slice(0,11)):sum(p.i26.slice(0,11)))/tg11;
   const L=[];
   L.push(`نمو 2026 كان <b class="${g>=0?'up':'dn'}">${sg(g)}</b> عن 2025، والتضخم حوالي 14%، فالنمو الحقيقي ${sg(g-.14)}.`);
   if(!p.cc)L.push(`الريون نما ${sg(i26/i25-1)}.`+(p.nocc?'':d25>1e4?` الكول سنتر ${d26>=d25?'زاد':'قل'} من ${fK(d25)} لـ ${fK(d26)}.`:` الكول سنتر في 2026 كان ${fK(d26)}.`));
-  L.push(`النص الأول نما ${sg(h1)} والنص التاني ${sg(h2)}. أعلى نمو في ${MON[hi]} (${sg(mg[hi])}) وأقل نمو في ${MON[lo]} (${sg(mg[lo])}).`);
+  L.push(`${p.cc?'':'<b>الريون:</b> '}النص الأول نما <b>${sg(h1)}</b> والنص التاني <b>${sg(h2)}</b>${both?` (مع الكول سنتر: ${sg(t1)} و${sg(t2)})`:''}. أعلى نمو ${p.cc?'':'ريون '}في ${MON[hi]} (${sg(mg[hi])}) وأقل نمو في ${MON[lo]} (${sg(mg[lo])}).`);
   L.push(`حقق ${fp(ach)} من تارجت 2026 ${p.cc?'':'للريون '}(يناير–نوفمبر).`);
   return `<div class="tt">ملخص 2026</div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:10px">
    <div><div class="tk">بيع 2026</div><div class="tv" style="font-size:22px">${fM(t26)}</div><div class="tn">2025: ${fM(t25)}</div></div>
-   <div><div class="tk">متوسط اليوم</div><div class="tv" style="font-size:22px">${f0(t26/365)}</div><div class="tn">2025: ${f0(t25/365)}</div></div>
+   <div><div class="tk">${p.cc?'متوسط اليوم':'متوسط اليوم ريون (In-store)'}</div><div class="tv" style="font-size:22px">${f0(d11(p.cc?p.s26:p.i26))}</div><div class="tn">2025: ${f0(d11(p.cc?p.s25:p.i25))}${p.cc||p.nocc?'':` · مع الكول سنتر: ${f0(d11(p.s26))}`} · يناير–نوفمبر</div></div>
    <div><div class="tk">تحقيق تارجت 2026</div><div class="tv" style="font-size:22px">${fp(ach)}</div><div class="tn">تارجت ${fM(sum(p.tg26))}</div></div>
    <div><div class="tk">أعلى شهر</div><div class="tv" style="font-size:22px">${MON[best]}</div><div class="tn">${f0(p.s26[best])}</div></div></div>
   <ul class="b">${L.map(x=>`<li>${x}</li>`).join('')}</ul>
