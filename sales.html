@@ -1697,7 +1697,7 @@ const SPL=['Doctors','Delivery','Admin & stock'];
 function salSplit(brs,months,like){const A=agg(brs,months,like),o={t:0,p:[0,0,0],n:0,miss:0,est:false,s:mv(A,'salp'),S:A.sAll};
   brs.forEach(b=>months.forEach(k=>{const x=IDX.get(b+'|'+k);if(!hasS(x)||x.sal==null||(like!=null&&!hasS(IDX.get(b+'|'+key(like,mOf(k))))))return;o.n++;o.t+=x.sal;if(x.se)o.est=true;
     const v=MA.split[b+'|'+k];if(v&&Math.abs(d3.sum(v)-x.sal)<5)v.forEach((z,i)=>o.p[i]+=z);else o.miss++}));return o}
-function salBox(brs,heads,L,months){const box=document.getElementById('cSalB');box.hidden=!PAY||!L.some(o=>o.n);if(box.hidden)return;const n=L.length,m=MET.sal,no='—';
+function salBox(brs,heads,L,months){const box=document.getElementById('cSalB');/* only with the Salaries measures, or it pushes the chosen table down */box.hidden=!PAY||!isSal(F.cMetric)||!L.some(o=>o.n);if(box.hidden)return;const n=L.length,m=MET.sal,no='—';
   const part=(o,i)=>o.n&&!o.miss?o.p[i]:null,tot=o=>o.n?o.t:null,c=v=>v==null?no:fmt(v,'egp',1).replace('EGP ',''),e=o=>o.est?'<span class="est">est</span>':'';
   const df=(a,b)=>a==null||b==null?`<td>${no}</td><td>${no}</td>`:`<td>${a-b>=0?'+':'−'}${c(Math.abs(a-b))}</td><td>${b?delta(a,b,m):no}</td>`;
   const ps=(x,o)=>x!=null&&o.S?fmt(x/o.S,'pct'):no;
