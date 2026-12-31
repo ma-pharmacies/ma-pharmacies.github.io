@@ -324,7 +324,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=48';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=49';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
@@ -338,10 +338,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('#sw [data-a]');i
 // ---- login screen ----
 const css=`#lg{position:fixed;inset:0;background:#fff;z-index:50;display:grid;place-items:center;font-family:inherit}#lg .bx{width:min(380px,92vw);border:1px solid #DCEAEA;border-radius:16px;padding:22px}
 #lg h2{margin:0 0 4px;color:#0B7A80;font-size:20px}#lg p{margin:0 0 14px;color:#5B7072;font-size:13.5px}#lg input{width:100%;height:42px;border:1px solid #DCEAEA;border-radius:10px;padding:0 12px;margin-bottom:10px;font:inherit;background:#F1F8F8}
-#lg button{width:100%;height:42px;border:0;border-radius:10px;background:#0B7A80;color:#fff;font:inherit;font-weight:600;cursor:pointer}#lg .ln{background:none;color:#0B7A80;height:auto;margin-top:12px;font-weight:500;font-size:13.5px}#lg .m{min-height:20px;font-size:13.5px;color:#C2412D;margin-bottom:8px}`;
+#lg button{width:100%;height:42px;border:0;border-radius:10px;background:#0B7A80;color:#fff;font:inherit;font-weight:600;cursor:pointer}#lg .ln{background:none;color:#0B7A80;height:auto;margin-top:12px;font-weight:500;font-size:13.5px}#lg .sh{display:flex;align-items:center;gap:8px;font-size:14px;color:#5B7072;cursor:pointer;margin-bottom:8px}#lg .sh input{width:18px;height:18px;margin:0;padding:0;accent-color:#0B7A80}#lg .m{min-height:20px;font-size:13.5px;color:#C2412D;margin-bottom:8px}`;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 const lg=document.createElement('div');lg.id='lg';lg.hidden=true;
-lg.innerHTML=`<div class="bx"><h2>صيدليات محمد وعبدالرحمن</h2><p id="lgP">ادخل باسم المستخدم والباسورد</p><input id="lgE" type="email" placeholder="اسم المستخدم أو الإيميل" autocomplete="username"><input id="lgW" type="password" placeholder="الباسورد" autocomplete="current-password" dir="ltr"><div class="m" id="lgM"></div><button id="lgGo">دخول</button><button class="ln" id="lgNew">أول مرة؟ اعمل باسورد</button><button class="ln" id="lgFor">نسيت الباسورد</button></div>`;
+lg.innerHTML=`<div class="bx"><h2>صيدليات محمد وعبدالرحمن</h2><p id="lgP">ادخل باسم المستخدم والباسورد</p><input id="lgE" type="email" placeholder="اسم المستخدم أو الإيميل" autocomplete="username"><input id="lgW" type="password" placeholder="الباسورد" autocomplete="current-password" dir="ltr"><label class="sh"><input type="checkbox" id="lgS" onchange="document.getElementById('lgW').type=this.checked?'text':'password'">إظهار الباسورد</label><div class="m" id="lgM"></div><button id="lgGo">دخول</button><button class="ln" id="lgNew">أول مرة؟ اعمل باسورد</button><button class="ln" id="lgFor">نسيت الباسورد</button></div>`;
 document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(lg));
 let mode='in';
 const msg=t=>{document.getElementById('lgM').textContent=t||'';};
@@ -776,7 +776,7 @@ function remind(){const el=$('remind');const ref=B?(B.refAt||B.setupAt):null;
 // two figures always on top for the admin: stock at the public price, and orders made this month at the public price
 let MON={key:'',days:{},busy:false};
 const pPrice=c=>{const it=ITEMS.get(c)||ITEMS.get(+c)||ITEMS.get(String(c));return it?(it.price||0):0;};
-async function loadMonth(key,id,ms){MON={key,days:{},busy:true,b0:null};try{const b=await withTimeout(brRef(id).collection('bal0').get(),30000);if(MON.key!==key)return;const m=new Map();b.docs.forEach(d=>(d.data().rows||[]).forEach(r=>m.set(r[0],r[1])));MON.b0=m;}catch(e){}try{const q=await withTimeout(brRef(id).collection('checks').where('date','>=',ms).get(),30000);if(MON.key!==key)return;q.docs.forEach(d=>{const x=d.data();MON.days[x.date||d.id]=x.c||{};});}catch(e){}MON.busy=false;if(MON.key===key)render();}
+async function loadMonth(key,id,ms){MON={key,days:{},busy:true,b0:null};try{const b=await withTimeout(brRef(id).collection('bal0').get(),30000);if(MON.key!==key)return;const m=new Map();b.docs.forEach(d=>(d.data().rows||[]).forEach(r=>m.set(r[0],r[1])));MON.b0=m;}catch(e){}try{const q=await withTimeout(brRef(id).collection('checks').where('date','>=',[ms,B&&B.id===id&&(B.refAt||B.setupAt)||ms,...(B&&B.id===id&&B.force||[]).map(x=>x[1]||ms)].sort()[0]).get(),30000);if(MON.key!==key)return;q.docs.forEach(d=>{const x=d.data();MON.days[x.date||d.id]=x.c||{};});}catch(e){}MON.busy=false;if(MON.key===key)render();}
 // work notes for the admin: orders worth more than the sales, daily sheets not uploaded, stock change since the start of the month
 function renderNotes(st,days,ms){const box=$('notes');if(!FULL&&!MAN||!B||!ITEMS.size||MON.busy){box.hidden=true;return;}box.hidden=false;const N=[];const f=n=>nf0.format(Math.round(n));
   const ref=B.refAt||B.setupAt||ms,from=ref>ms?ref:ms;
@@ -929,7 +929,7 @@ function renderAna(){if(!B)return;$('aT').textContent=`تحليل الطلبيا
   if(doi>45)H.push(['warn',`المخزون يكفي ${Math.round(doi)} يوم بيع، والهدف الطبيعي 25 لـ 35 يوم. أكبر فرصة في تصريف الراكد وحسب الطلب (${s1?Math.round(sl/s1*100):0}% من المخزون).`]);
   const nd2=new Set(DAYS.filter(d=>!d.h&&d.date>=from&&d.date>ref).map(d=>d.date)).size;if(nd2<5)H.unshift(['warn',`من ${from} فيه ${nd2} يوم شيت بس، والأرقام هتبقى أدق بعد أسبوعين.`]);
   // transfers this month: received here (ticked on this store), sent to other stores (ticked there), and still waiting
-  {let inN=0,inC=0;Object.entries(Object.assign({},MON.days,CHKD)).forEach(([d,c])=>Object.entries(c||{}).forEach(([k,v])=>{if(v.tr){inN++;inC+=(v.q||0)*((itemOf(k)||{}).cost||0);}}));
+  {let inN=0,inC=0;Object.entries(Object.assign({},MON.days,CHKD)).forEach(([d,c])=>d>=(B.lastDay||today()).slice(0,8)+'01'&&Object.entries(c||{}).forEach(([k,v])=>{if(v.tr){inN++;inC+=(v.q||0)*((itemOf(k)||{}).cost||0);}}));
    const wait=TRX.filter(r=>!r.tr.done),wC=wait.reduce((a,r)=>a+r.tr.q*(r.it.cost||0),0);
    $('aTr').innerHTML=[[inN+' صنف · '+f0(inC),'اتحوّل لـ '+B.name+' (تكلفة)'],[TROUT.n+' صنف · '+f0(TROUT.cost),'اتحوّل من '+B.name+' لفروع تانية'],[wait.length+' صنف · '+f0(wC),'متاح يتحوّل ولسه ما اتعلّمش'],[OTHSKIP.length?OTHSKIP.join('، '):'–','فروع مش داخلة (من غير إعداد مبيعات)']].map(([v,l])=>`<div class="kpi"><b style="font-size:18px">${v}</b><span>${l}</span></div>`).join('');
    if(wait.length)H.push(['warn',`فيه ${wait.length} صنف ممكن ييجوا من فروع تانية بدل الشراء (${f0(wC)} جنيه) ولسه محدش علّم عليهم في تاب «التحويلات».`]);}
