@@ -324,7 +324,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=47';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=48';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
@@ -778,7 +778,7 @@ let MON={key:'',days:{},busy:false};
 const pPrice=c=>{const it=ITEMS.get(c)||ITEMS.get(+c)||ITEMS.get(String(c));return it?(it.price||0):0;};
 async function loadMonth(key,id,ms){MON={key,days:{},busy:true,b0:null};try{const b=await withTimeout(brRef(id).collection('bal0').get(),30000);if(MON.key!==key)return;const m=new Map();b.docs.forEach(d=>(d.data().rows||[]).forEach(r=>m.set(r[0],r[1])));MON.b0=m;}catch(e){}try{const q=await withTimeout(brRef(id).collection('checks').where('date','>=',ms).get(),30000);if(MON.key!==key)return;q.docs.forEach(d=>{const x=d.data();MON.days[x.date||d.id]=x.c||{};});}catch(e){}MON.busy=false;if(MON.key===key)render();}
 // work notes for the admin: orders worth more than the sales, daily sheets not uploaded, stock change since the start of the month
-function renderNotes(st,days,ms){const box=$('notes');if(!FULL||!B||!ITEMS.size||MON.busy){box.hidden=true;return;}box.hidden=false;const N=[];const f=n=>nf0.format(Math.round(n));
+function renderNotes(st,days,ms){const box=$('notes');if(!FULL&&!MAN||!B||!ITEMS.size||MON.busy){box.hidden=true;return;}box.hidden=false;const N=[];const f=n=>nf0.format(Math.round(n));
   const ref=B.refAt||B.setupAt||ms,from=ref>ms?ref:ms;
   // 1) sales vs orders, per sheet day and for the month
   const sale={};DAYS.forEach(d=>{if(d.h||d.date<from)return;let v=0;d.m.forEach((q,c)=>{if(q>0)v+=q*pPrice(c);});sale[d.date]=(sale[d.date]||0)+v;});
@@ -794,12 +794,12 @@ function renderNotes(st,days,ms){const box=$('notes');if(!FULL||!B||!ITEMS.size|
   const tdm=dps.filter(g=>!has[g].has(td));if(tdm.length)N.push(['warn',`شيت النهارده (${td}) لسه مترفعش: ${tdm.map(g=>DEPT[g]).join(' و ')}`]);
   // 3) stock now vs the stock at the start of the month
   if(MON.b0&&MON.b0.size){let s0=0,c0=0,c1=0;MON.b0.forEach((b,c)=>{if(b>0){s0+=b*pPrice(c);c0+=b*((itemOf(c)||{}).cost||0);}});ITEMS.forEach((it,c)=>{const b=BAL.get(c)||0;if(b>0)c1+=b*(it.cost||0);});const dv=st-s0,pc=s0?dv/s0*100:0;
-    N.push([Math.abs(pc)<1?'good':dv>0?'warn':'bad',`المخزون ${dv>=0?'زاد':'قل'} ${f(Math.abs(dv))} (${Math.abs(pc).toFixed(1)}%) عن أول الشهر: كان ${f(s0)} ودلوقتي ${f(st)} (بسعر الجمهور) · بالتكلفة: كان ${f(c0)} ودلوقتي ${f(c1)}`]);}
+    N.push([Math.abs(pc)<1?'good':dv>0?'warn':'bad',`المخزون ${dv>=0?'زاد':'قل'} ${f(Math.abs(dv))} (${Math.abs(pc).toFixed(1)}%) عن أول الشهر: كان ${f(s0)} ودلوقتي ${f(st)} (بسعر الجمهور)`+(MAN?'':` · بالتكلفة: كان ${f(c0)} ودلوقتي ${f(c1)}`)]);}
   const bad=N.filter(x=>x[0]==='bad').length;
   $('notesH').textContent=`ملاحظات على الشغل (${N.length})`+(bad?` · ${bad} محتاجة انتباه`:'');
   $('notesL').innerHTML=N.map(([k,t])=>`<li class="${k}">${esc(t)}</li>`).join('')||'<li>مفيش ملاحظات</li>';
   if(bad&&!box.dataset.seen){box.open=true;box.dataset.seen=1;}}
-function renderMoney(){const el=$('money');if(!FULL||!B||!ITEMS.size){el.hidden=true;$('notes').hidden=true;return;}el.hidden=false;
+function renderMoney(){const el=$('money');if(!FULL&&!MAN||!B||!ITEMS.size){el.hidden=true;$('notes').hidden=true;return;}el.hidden=!FULL;
   const ld=B.lastDay||today(),ms=ld.slice(0,8)+'01',key=B.id+'|'+ms;if(MON.key!==key&&!MON.busy)loadMonth(key,B.id,ms);
   let st=0,sc=0;ITEMS.forEach((it,c)=>{const b=BAL.get(c)||0;if(b>0){st+=b*(it.price||0);sc+=b*(it.cost||0);}});
   const days=Object.assign({},MON.days,CHKD);const tds=new Set(Object.values(LD).filter(Boolean));let mo=0,td=0,moc=0,tdc=0;
