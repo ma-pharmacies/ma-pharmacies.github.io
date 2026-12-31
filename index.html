@@ -324,7 +324,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=46';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=47';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
@@ -1189,6 +1189,15 @@ $('dlgOk').onclick=async()=>{const name=$('dlgName').value.trim();if(!name)retur
 $('sAsof').value=today();
 showTab();
 }
+</script>
+<script>
+/* an open page keeps running the old version: when a newer one is published, say so. Never reloads by itself, someone may be typing */
+(()=>{const mine=Date.parse(document.lastModified);let at=0,bar=null;const look=async()=>{if(bar||document.hidden||Date.now()-at<60000)return;at=Date.now();
+  try{const t=Date.parse((await fetch(location.pathname,{method:'HEAD',cache:'no-store'})).headers.get('last-modified'));if(!(t-mine>30000))return;
+    bar=document.createElement('div');bar.id='newV';bar.dir='rtl';bar.setAttribute('role','status');bar.style.cssText='position:fixed;inset-inline:12px;bottom:14px;margin:auto;max-width:460px;z-index:9999;display:flex;gap:12px;align-items:center;justify-content:space-between;background:#00577A;color:#fff;border-radius:14px;padding:10px 16px;box-shadow:0 8px 28px rgba(0,0,0,.35);font-weight:700';
+    bar.innerHTML='<span>فيه نسخة جديدة من البرنامج</span><button type="button" style="border:0;border-radius:10px;height:40px;padding:0 18px;background:#fff;color:#00577A;font:inherit;cursor:pointer">حدّث الصفحة</button>';
+    bar.lastChild.onclick=()=>location.replace(location.pathname+'?r='+t+location.hash);document.body.appendChild(bar);}catch(e){}};
+  setInterval(look,300000);document.addEventListener('visibilitychange',look);setTimeout(look,20000);})();
 </script>
 </body>
 </html>

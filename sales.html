@@ -536,7 +536,7 @@ td input.tm{width:128px;font-size:15px;color-scheme:dark}
 .wr{white-space:normal;min-width:150px}[hidden]{display:none!important}
 </style><div id="tgroot" lang="ar" dir="rtl"><section class="screen"><div class="crumb">إدارة الصيدلية</div><div class="sub">بلان الأسبوع، والخصومات، والساعات الزيادة.</div>
 <div class="ctl" id="ctl"></div><p class="note" id="ld" role="status" style="margin:0 0 10px"></p>
-<div class="t" id="plan" style="margin-bottom:12px"></div><div class="t" id="form" style="margin-bottom:12px"></div><div class="grid" id="hr" style="margin-bottom:12px"></div><div class="t" id="team"></div></section></div></template>
+<div class="t" id="plan" style="margin-bottom:12px"></div><div class="t" id="form" style="margin-bottom:12px"></div><div class="grid" id="hr" style="margin-bottom:12px"></div><div class="t" id="team" style="margin-bottom:12px"></div><div class="t" id="day" hidden></div></section></div></template>
 <script>
 /* pharmacy administration: the weekly shift plan, extra hours and deductions. Its own shadow root, like the target page */
 window.AdmApp=function(host,MA){
@@ -671,7 +671,9 @@ function addCodes(i){const d=+i.dataset.cd,s=+i.dataset.s,pv=$(`pv-${d}-${s}`),c
   PV=[d+'-'+s,bad.join('، ')];i.value='';if(!ch.length)return draw(true);{save(ch);draw(!root.activeElement?.matches?.('#plan select'))}}
 const byNo=v=>{const n=num(v);if(!(n>0))return null;const own=active().find(p=>p.no===n),c=(CODES||{})[n];return own||(c&&c.k&&c.k!==K&&!c.x?{id:c.id,n:c.n,no:n,f:c.f,t:c.t,ext:c.k}:null)};
 const busy=()=>root.activeElement?.dataset?.cd!=null&&!!root.activeElement.value||root.activeElement?.matches?.('#plan select')||Date.now()-selAt<15000;
-function draw(force){if(force)selAt=0;const an=root.activeElement?.dataset?.cd!=null&&root.activeElement.id,sc=root.querySelector('.gr')?.parentNode.scrollLeft;
+// the accountant's daily closings, at the bottom of the page
+function dayBox(){const n=$('day'),h=MA.daily?MA.daily(K,M):'',s=n.querySelector('.scroll'),y=s?s.scrollTop:0,x=s?s.scrollLeft:0;n.hidden=!h;if(n.dataset.h===K+M&&n._h===h)return;const same=n.dataset.h===K+M;n._h=h;n.dataset.h=K+M;n.innerHTML=h;const t=n.querySelector('.scroll');if(t&&same){t.scrollTop=y;t.scrollLeft=x}}
+function draw(force){dayBox();if(force)selAt=0;const an=root.activeElement?.dataset?.cd!=null&&root.activeElement.id,sc=root.querySelector('.gr')?.parentNode.scrollLeft;
   $('ld').textContent='';if(!force&&busy())late=true;else{late=false;$('plan').innerHTML=planBox();{const g=root.querySelector('.gr');if(g&&sc)g.parentNode.scrollLeft=sc}if(an)$(an)?.focus({preventScroll:true})}
   if(CAN){const a=$('fe'),keep=a&&['fe','fd','fv','fg','fh','fw'].map(i=>[i,$(i)&&$(i).value]);if(!$('form').contains(root.activeElement)){$('form').innerHTML=formBox();if(keep&&!FX)keep.forEach(([i,v])=>{if($(i)&&v!=null&&(i!=='fd'||v.slice(5,7)===pad(M+1)))$(i).value=v});if($('fgw'))$('fgw').hidden=$('fv').value!=='g'}
     $('hr').innerHTML=shortBox()+hrBox();if(!$('team').contains(root.activeElement)||root.activeElement.tagName==='BUTTON')$('team').innerHTML=staffBox()}
@@ -727,7 +729,7 @@ function book(plan){const X=window.XLSX,wb=X.utils.book_new(),n=PH.find(p=>p[0]=
   add([['الموظف','خصم مدير بالأيام','خصم مدير بالجنيه','عجز الدرج','السلف','مديونية الجهاز','إجمالي الخصم بالجنيه','ساعات زيادة'],...perStaff().map(o=>[N(o.r),o.D,o.g,o.z,o.v,o.m,o.T,o.o])],'الإجمالي',[26,16,16,12,12,16,20,14]);if(Z.length)add([['التاريخ','الشيفت','العجز','السبب','المسؤول'],...Z.map(z=>[z.d,SN[z.s],z.v,z.r,z.n])],'عجز الدرج',[12,12,10,20,26]);
   add([['التاريخ','الموظف','أيام','جنيه','السبب','سجّلها'],...A.map(r=>[r.date,N(r),r.u==='g'?'':r.v,r.u==='g'?r.v:'',r.why,r.bn])],'الخصومات',[12,26,8,10,40,18]);
   add([['التاريخ','الموظف','الساعات','السبب','سجّلها'],...B.map(r=>[r.date,N(r),r.v,r.why,r.bn])],'الساعات الزيادة',[12,26,10,40,18]);X.writeFile(wb,`خصومات وساعات ${n} ${MON[M]} 2027.xlsx`)}
-let seen='';setInterval(()=>{const j=JSON.stringify(MA.live.days[K]||{});if(CAN&&seen!==j&&host.isConnected&&root.activeElement==null){seen=j;$('hr').innerHTML=shortBox()+hrBox()}},5000);// a shortage typed by the accountant appears without reopening the page
+let seen='';setInterval(()=>{if(host.isConnected&&host.offsetParent)dayBox();const j=JSON.stringify(MA.live.days[K]||{});if(CAN&&seen!==j&&host.isConnected&&root.activeElement==null){seen=j;$('hr').innerHTML=shortBox()+hrBox()}},5000);// a shortage typed by the accountant appears without reopening the page
 setInterval(()=>{if(lastOpen!==null&&lastOpen!==isOpen(W)&&host.isConnected){selAt=0;root.activeElement?.blur?.();draw()}},20000);
 return{at:()=>K,open(k){if(k&&k!==K&&PH.some(p=>p[0]===k)){K=k;FX=null;subs.forEach(f=>f&&f());subs=[]}frame();if(!subs.length)sub();draw()}};
 };
@@ -917,9 +919,9 @@ function dedBox(p,m,edit){const k=p.k,R=dedRows(k,m,edit),A=adOf(k),C=crew(k),mo
 /* one field per staff member: the debt of the month */
 function setDebt(k,m,key,n,v){const dt=iso(m,DAYS[m]),e=Store.day(k,dt)||{},id=key.startsWith('n:')?'':key,L=dedLines(k,m).filter(l=>l.t==='m'&&l.key===key);L.slice(1).forEach(l=>Store.setDay(k,l.dt,l.f,null));
   const f=L[0]?L[0].f:'m'+(id||uid());Store.setDay(k,dt,f,v?`${id}|${n}|${v}`:null)}
-function entry(p,P,edit){
+function entry(p,P,edit,fix){// fix = the month chosen on the administration page, where the daily closings are shown
   if(p.cc)return edit?ccEntry(P):ccDaily(P);if(edit)crew(p.k);const one=edit||p.nocc;
-  const em=Store.ui().em??P.m;
+  const em=fix??Store.ui().em??P.m;
   const today=new Date();const tIso=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
   let rows='';
   for(let d=1;d<=DAYS[em];d++){
@@ -930,13 +932,15 @@ function entry(p,P,edit){
   }
   const ma=monthAct(p,em),mt=MON.length&&mDates(em).reduce((o,dt)=>o+(dayData(p,dt)?p.dt[idx(dt)]:0),0),T=p.t[em];
   rows+=`<tr class="tot"><td class="name">الشهر</td><td class="n">${f0(T)}</td>${[0,1,2].map(s=>`<td class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">${f0(ma.t[s])}${edit?'</td><td colspan="2">':''}${dfSum(p.k,em,s).map(v=>dfLn(v)).join('')}</td>${one?'':`<td class="n">${f0(ma.i[s])}</td><td class="n">${f0(ma.d[s])}</td>`}`).join('')}<td class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">${f0(ma.a)}</td>${one?'':`<td class="n">${f0(ma.ai)}</td><td class="n">${f0(ma.ad)}</td>`}<td class="n">${ma.n?pc(ma.a/mt):'<span class="mut">—</span>'}</td><td class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">${dfTot([0,1,2].map(s=>dfSum(p.k,em,s)).reduce((o,v)=>[o[0]+v[0],o[1]+v[1]],[0,0]))}</td></tr>`;
-  return `<div class="tt">${edit?'تقفيل الشيفتات اليومي: '+esc(p.n):'البيع اليومي بالشيفت'}</div>
-  <div class="ctl"><label for="em">الشهر<select id="em">${MON.map((n,i)=>`<option value="${i}"${i===em?' selected':''}>${n} 2027</option>`).join('')}</select></label>
+  return `<div class="tt">${edit?'تقفيل الشيفتات اليومي: '+esc(p.n):'البيع اليومي بالشيفت'+(fix==null?'':' · '+MON[em])}</div>
+  <div class="ctl">${fix==null?`<label for="em">الشهر<select id="em">${MON.map((n,i)=>`<option value="${i}"${i===em?' selected':''}>${n} 2027</option>`).join('')}</select></label>`:''}
   <div class="tn">تارجت ${MON[em]}: <b>${f0(p.t[em])}</b> · تارجت كل يوم مكتوب جنبه</div></div>
   <div class="scroll${edit?' edt':''}" style="max-height:560px;overflow-y:auto"><table><thead><tr><th class="name" rowspan="2">اليوم</th><th class="n" rowspan="2">تارجت اليوم</th>${SNAME.map(n=>`<th colspan="${edit||!one?3:1}" style="text-align:center;border-inline-start:1px solid rgba(255,255,255,.18)">${n}</th>`).join('')}<th colspan="${one?1:3}" style="text-align:center;border-inline-start:1px solid rgba(255,255,255,.18)">اليوم كله</th><th class="n" rowspan="2">من التارجت</th><th class="n" rowspan="2" style="border-inline-start:1px solid rgba(255,255,255,.18)">إجمالي<br>العجز / الزيادة</th></tr>
   <tr>${[0,1,2,3].map(i=>`<th class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">الإجمالي</th>${!one?'<th class="n">ريون</th><th class="n">كول سنتر</th>':edit&&i<3?'<th>العجز / الزيادة</th><th>السبب</th>':''}`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
   <p class="note">${edit?'اكتب تقفيل كل شيفت (الإجمالي). الرقم الباهت جوه الخانة هو تارجت الشيفت في اليوم.<br><b>العجز والزيادة:</b> دوس على الزرار لو عايز تبدّل بين عجز وزيادة، واكتب القيمة، واختار السبب. لو السبب خطأ عد أو عجز كاشير لازم تختار المسؤول، ولو اسمه مش في القايمة اختار "اسم تاني" واكتبه. هيظهر في إدارة الصيدلية. القيمة دي للمتابعة بس ومش بتتجمع على البيع ولا بتتخصم منه.':p.nocc?'الأرقام دي بيكتبها المحاسب من شاشة المحاسب.':'الأرقام دي بيكتبها المحاسب من شاشة المحاسب، والكول سنتر بيكتب التوصيل من شاشته. الريون = الإجمالي ناقص الكول سنتر.'}</p>`;
 }
+// what the accountant typed, for the administration page
+MA.daily=(k,m)=>{const p=D.find(x=>x.k===k);return p&&!p.cc?entry(p,{m,d:1},false,m):''};
 function ccEntry(P){
   const u=Store.ui(),cm=u.cm??P.m,cd=Math.min(u.cd??P.d,DAYS[cm]),date=iso(cm,cd),cc=D.find(p=>p.cc),t=cc.dt[idx(date)];
   let rows=BR.map(b=>{const e=Store.cc(date,b.k)||{};const tot=[0,1,2].reduce((x,s)=>x+(e['s'+s]||0),0);
@@ -1186,8 +1190,7 @@ function pharm(p){
   <div class="grid" style="margin-top:12px">
    <div class="t wide">${shiftCard(p,P)}</div>
    <div class="t wide">${yoyCard(p)}</div>
-   <div class="t wide">${entry(p,P)}</div>
-   <div class="t wide">${monthTable(p)}</div>
+${p.cc?`   <div class="t wide">${entry(p,P)}</div>\n`:''}   <div class="t wide">${monthTable(p)}</div>
    <div class="t wide">${quarterInc(p)}</div>
    <div class="t wide">${lastYear(p)}</div>
    ${me().pay&&!me().adm?`<div class="t wide">${salaries(p)}</div>`:''}
@@ -2271,7 +2274,7 @@ function render(){hideTip();document.querySelector('.filters').hidden=!!ENTRY[F.
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(F.tab!=='data'&&F.tab!=='adm'&&!ENTRY[F.tab])render();},150);});
 BR.forEach((b,i)=>SAVED.set(b,histDoc(b,i)+payDoc(b)));
 // everyone gets only the tabs that match what the server lets them read
-const off=[].concat(ADM?[]:['acc'],ADM||ME.role==='ccm'?[]:['ccin'],PAY&&!ME.adm?[]:['sal'],BR.some(b=>SHIFT_BR.includes(b))?[]:['sh'],BR.every(b=>DELIVERY_ONLY.includes(b))?['inv']:[],ADM||['view','ccm'].includes(ME.role)&&BR.some(b=>TG[b])?[]:['adm']);
+const off=[].concat(ADM?[]:['acc'],ADM||ME.role==='ccm'?[]:['ccin'],PAY&&!ME.adm?[]:['sal'],BR.some(b=>SHIFT_BR.includes(b))?[]:['sh'],!ADM||BR.every(b=>DELIVERY_ONLY.includes(b))?['inv']:[],ADM||['view','ccm'].includes(ME.role)&&BR.some(b=>TG[b])?[]:['adm']);
 off.forEach(t=>document.querySelector(`#tabs [data-t=${t}]`).hidden=true);
 if(!PAY)['kP','kR'].forEach(x=>document.getElementById(x).closest('.t').hidden=true);
 {const h=document.createElement('div');h.id='tgHost';document.getElementById('tgSlot').appendChild(h);TargetApp(h,TARGET,MA);}
@@ -2313,7 +2316,7 @@ function toast(t,bad){let n=document.getElementById('toast');if(!n){n=document.c
     const sal=me.pay&&!me.adm&&!acc?await docs('salesSal',own):[];
     const H=Object.fromEntries(hist.map(d=>[d.id,d.h?JSON.parse(d.h):{}])),live={days:{},cc:{},sal:Object.fromEntries(sal.map((d,i)=>[own[i],d&&d.j?JSON.parse(d.j):{}]))};
     const MA={S,me,live,split,D:tgt.map(t=>({...t,...(H[t.k]||{})})),SHN:Object.fromEntries(tgt.map(t=>[t.k,t.shn])),SHR:Object.fromEntries(tgt.map(t=>[t.k,t.shr])),BASIS:Object.fromEntries(tgt.map(t=>[t.k,(H[t.k]||{}).basis||{}])),
-      raw:{source:'Mohamed & Abdelrahman Pharmacies',rows:hist.sort((a,b)=>a.o-b.o).flatMap(d=>JSON.parse(d.rows||'[]')),inv:hist.flatMap(d=>JSON.parse(d.inv||'[]'))}};
+      raw:{source:'Mohamed & Abdelrahman Pharmacies',rows:hist.sort((a,b)=>a.o-b.o).flatMap(d=>JSON.parse(d.rows||'[]')),inv:me.role==='admin'?hist.flatMap(d=>JSON.parse(d.inv||'[]')):[]}};
     // live figures: closings of my pharmacies and the call center deliveries that reach them
     const days=me.role==='ccm'?[]:own.filter(k=>k!=='cc'),cc=own.includes('cc')?PH:own,seen=[];
     S.on=(kind,k,m)=>{const t={};Object.entries(m).forEach(([ym,d])=>Object.entries(d).forEach(([dd,e])=>{if(Object.keys(e).length)t[ym+'-'+dd]=e}));live[kind][k]=t};
