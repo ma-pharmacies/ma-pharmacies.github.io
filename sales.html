@@ -855,30 +855,33 @@ function levels(c){
   const x=c.T?c.A/c.T:0;const w=Math.min(100,x/1.1*100);
   return `<div class="lv"><i style="width:${w}%"></i><b style="inset-inline-start:${90/1.1}%"></b><b style="inset-inline-start:${100/1.1}%"></b><span style="inset-inline-start:${100/1.1}%">100%</span></div>`;
 }
+// the target with its 90% (what the manager's incentive starts from) beside it
+const n9=v=>`${f0(v)} <span class="mut" style="font-weight:400;white-space:nowrap">(${f0(v*.9)})</span>`,H9='<span class="mut" style="font-weight:400">(90%)</span>';
 function summary(p,P){
   const c=calc(p,P);
   const need=(lvl)=>{const r=lvl*c.T-c.A;if(r<=0)return '<span class="up">اتحقق ✓</span>';return c.left>0&&P.mode!=='day'?`فاضل ${f0(r)} للفترة · ${f0(r/c.left)} في اليوم`:`فاضل ${f0(r)}`};
-  const row=(lab,T,A,Tr,cl)=>`<tr${cl?` class="${cl}"`:''}><td class="name">${lab}</td><td class="n"><b>${f0(T)}</b></td>${P.mode==='day'?'':`<td class="n">${f0(T/c.days)}</td>`}<td class="n">${c.n?colN(A,Tr,f0(A)):'<span class="mut">—</span>'}</td><td class="n">${c.n&&Tr?pc(A/Tr):'<span class="mut">—</span>'}</td></tr>`;
+  const row=(lab,T,A,Tr,cl)=>`<tr${cl?` class="${cl}"`:''}><td class="name">${lab}</td><td class="n"><b>${n9(T)}</b></td>${P.mode==='day'?'':`<td class="n">${n9(T/c.days)}</td>`}<td class="n">${c.n?colN(A,Tr,f0(A)):'<span class="mut">—</span>'}</td><td class="n">${c.n&&Tr?pc(A/Tr):'<span class="mut">—</span>'}</td></tr>`;
   const rows=p.cc?row('التوصيل',c.T,c.A,c.Tr,'tot'):p.nocc?row('الإجمالي',c.T,c.A,c.Tr,'tot'):row('ريون',c.tI,c.ai,c.Tri)+row('كول سنتر',c.tD,c.ad,c.Trd)+row('الإجمالي',c.T,c.A,c.Tr,'tot');
   return `<div class="grid">
    <div class="t half"><div class="tt">التارجت والمحقق · ${esc(c.label)}</div>
-    <div class="scroll"><table><thead><tr><th class="name"></th><th class="n">التارجت</th>${P.mode==='day'?'':'<th class="n">في اليوم</th>'}<th class="n">المحقق</th><th class="n">التحقيق</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="scroll"><table><thead><tr><th class="name"></th><th class="n">التارجت ${H9}</th>${P.mode==='day'?'':`<th class="n">في اليوم ${H9}</th>`}<th class="n">المحقق</th><th class="n">التحقيق</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note">${c.n?(P.mode==='day'?'':`${c.n} من ${c.days} يوم متسجل، والتحقيق على الأيام المتسجلة.`):'لسه متسجلش بيع في الفترة دي.'} بيع نفس الفترة في 2026: ${fK(c.s26)}.</p></div>
    <div class="t"><div class="tk">نسبة التحقيق</div><div class="tv">${c.n?colN(c.A,c.Tr,fp(c.A/c.Tr)):'—'}</div>${levels({T:c.Tr||c.T,A:c.n?c.A:0})}<div class="tn" style="margin-top:22px">المدير: ${c.n?need(.9):'—'}<br>الصيدلية: ${c.n?need(1):'—'}</div></div>
    <div class="t"><div class="tk">معنى الألوان</div><div class="tn" style="line-height:2"><span class="pc r">أحمر</span> لا المدير ولا الصيدلية<br><span class="pc g">أخضر</span> المدير محقق (من 90%)<br><span class="pc y">أصفر</span> الصيدلية كلها محققة (100%)</div></div>
   </div>`;
 }
 /* cash shortage or surplus of each shift: x0-x2 = pounds (minus = shortage), r0-r2 = the reason. Never part of the sales */
-const WHY=['خطأ عد','عجز كاشير','زيادة كاشير','فاتورة مش متسجلة','مصروف من الدرج','سبب تاني'],SG={};
+const WHY=['خطأ عد','عجز كاشير','عجز عرض','زيادة كاشير','فاتورة مش متسجلة','مصروف من الدرج','سبب تاني'],SG={};
 const sgOf=(k,date,s)=>{const v=(Store.day(k,date)||{})['x'+s];return v>0?1:v<0?-1:SG[k+date+s]||-1};
 const dfTx=v=>`${v<0?'عجز':'زيادة'} ${f0(Math.abs(v))}`;
 const dfLn=(v,why,w)=>v?`<span class="dl${v>0?' p':''}">${dfTx(v)}${why?' · '+esc(why):''}${w?'<br>'+esc(wName(w)):''}</span>`:'';
-const wName=w=>String(w).slice(String(w).indexOf('|')+1),needW=(e,s)=>!!e['x'+s]&&['خطأ عد','عجز كاشير'].includes(e['r'+s]);// these two reasons must name someone
+const wName=w=>String(w).slice(String(w).indexOf('|')+1),needW=(e,s)=>['خطأ عد','عجز كاشير'].includes(e['r'+s]);// these two reasons must name someone, whichever is filled in first: the reason or the amount
+const TYPEW={};// cells where the name is typed instead of chosen (someone who is not on the pharmacy's list)
 // the pharmacy's staff, for the accountant to choose from; without the list the name is typed
 const CREW={},CREWP={};function crew(k){if(k in CREW)return CREW[k];CREW[k]=[];CREWP[k]=MA.S.list(`salesStaff/${k}/p`).then(j=>{CREW[k]=JSON.parse(j).filter(p=>!p.x).sort((a,b)=>(a.no||1e9)-(b.no||1e9));if(CREW[k].length)view.querySelectorAll(`[id^="dv-${k}-"] input`).forEach(i=>{if(i!==root.activeElement){const{date,w:s}=i.dataset;i.parentNode.innerHTML=whoCell(k,date,s,Store.day(k,date)||{})}});if($id('dedBox'))later()},()=>{});return CREW[k]}
 function whoCell(k,date,s,e){if(!needW(e,s))return'';const w=e['w'+s]||'',L=crew(k),id=`dp-${k}-${date}-${s}`,at=`id="${id}" data-date="${date}" data-w="${s}" aria-label="المسؤول ${SNAME[s]}"`,c=`rs${w?'':' need'}`;
-  if(!L.length)return`<input ${at} class="${c} wi" maxlength="60" placeholder="اسم المسؤول" value="${esc(w&&wName(w))}">`;
-  const V=L.map(p=>p.id+'|'+p.n);return`<select ${at} class="${c}"><option value="">المسؤول؟</option>${(w&&!V.includes(w)?[w]:[]).concat(V).map(v=>{const p=L.find(p=>p.id+'|'+p.n===v);return`<option value="${esc(v)}"${v===w?' selected':''}>${p&&p.no?p.no+' · ':''}${esc(wName(v))}</option>`}).join('')}</select>`}
+  if(!L.length||TYPEW[id])return`<input ${at} class="${c} wi" maxlength="60" placeholder="اسم المسؤول" value="${esc(w&&wName(w))}">`;
+  const V=L.map(p=>p.id+'|'+p.n);return`<select ${at} class="${c}"><option value="">المسؤول؟</option>${(w&&!V.includes(w)?[w]:[]).concat(V).map(v=>{const p=L.find(p=>p.id+'|'+p.n===v);return`<option value="${esc(v)}"${v===w?' selected':''}>${p&&p.no?p.no+' · ':''}${esc(wName(v))}</option>`}).join('')}<option value="__">اسم تاني (اكتبه)…</option></select>`}
 const dfSum=(k,m,s)=>mDates(m).reduce((o,dt)=>{const v=(Store.day(k,dt)||{})['x'+s]||0;o[v<0?0:1]+=v;return o},[0,0]);
 // all three shifts together: shortage, surplus and, when there are both, what is left
 const dfDay=e=>[0,1,2].reduce((o,s)=>{const v=e['x'+s]||0;o[v<0?0:1]+=v;return o},[0,0]);
@@ -932,7 +935,7 @@ function entry(p,P,edit){
   <div class="tn">تارجت ${MON[em]}: <b>${f0(p.t[em])}</b> · تارجت كل يوم مكتوب جنبه</div></div>
   <div class="scroll${edit?' edt':''}" style="max-height:560px;overflow-y:auto"><table><thead><tr><th class="name" rowspan="2">اليوم</th><th class="n" rowspan="2">تارجت اليوم</th>${SNAME.map(n=>`<th colspan="${edit||!one?3:1}" style="text-align:center;border-inline-start:1px solid rgba(255,255,255,.18)">${n}</th>`).join('')}<th colspan="${one?1:3}" style="text-align:center;border-inline-start:1px solid rgba(255,255,255,.18)">اليوم كله</th><th class="n" rowspan="2">من التارجت</th><th class="n" rowspan="2" style="border-inline-start:1px solid rgba(255,255,255,.18)">إجمالي<br>العجز / الزيادة</th></tr>
   <tr>${[0,1,2,3].map(i=>`<th class="n" style="border-inline-start:1px solid rgba(255,255,255,.18)">الإجمالي</th>${!one?'<th class="n">ريون</th><th class="n">كول سنتر</th>':edit&&i<3?'<th>العجز / الزيادة</th><th>السبب</th>':''}`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="note">${edit?'اكتب تقفيل كل شيفت (الإجمالي). الرقم الباهت جوه الخانة هو تارجت الشيفت في اليوم.<br><b>العجز والزيادة:</b> دوس على الزرار لو عايز تبدّل بين عجز وزيادة، واكتب القيمة، واختار السبب. لو السبب خطأ عد أو عجز كاشير لازم تختار المسؤول، وهيظهر في إدارة الصيدلية. القيمة دي للمتابعة بس ومش بتتجمع على البيع ولا بتتخصم منه.':p.nocc?'الأرقام دي بيكتبها المحاسب من شاشة المحاسب.':'الأرقام دي بيكتبها المحاسب من شاشة المحاسب، والكول سنتر بيكتب التوصيل من شاشته. الريون = الإجمالي ناقص الكول سنتر.'}</p>`;
+  <p class="note">${edit?'اكتب تقفيل كل شيفت (الإجمالي). الرقم الباهت جوه الخانة هو تارجت الشيفت في اليوم.<br><b>العجز والزيادة:</b> دوس على الزرار لو عايز تبدّل بين عجز وزيادة، واكتب القيمة، واختار السبب. لو السبب خطأ عد أو عجز كاشير لازم تختار المسؤول، ولو اسمه مش في القايمة اختار "اسم تاني" واكتبه. هيظهر في إدارة الصيدلية. القيمة دي للمتابعة بس ومش بتتجمع على البيع ولا بتتخصم منه.':p.nocc?'الأرقام دي بيكتبها المحاسب من شاشة المحاسب.':'الأرقام دي بيكتبها المحاسب من شاشة المحاسب، والكول سنتر بيكتب التوصيل من شاشته. الريون = الإجمالي ناقص الكول سنتر.'}</p>`;
 }
 function ccEntry(P){
   const u=Store.ui(),cm=u.cm??P.m,cd=Math.min(u.cd??P.d,DAYS[cm]),date=iso(cm,cd),cc=D.find(p=>p.cc),t=cc.dt[idx(date)];
@@ -1040,10 +1043,10 @@ function ccScreen(){
 function monthTable(p){
   let body='';const cc=p.cc||p.nocc;
   const row=(lab,ms,c)=>{const t=sum(ms.map(m=>p.t[m])),s=sum(ms.map(m=>p.s26[m]));const a=ms.map(m=>monthAct(p,m));const A=sum(a.map(x=>x.a)),n=sum(a.map(x=>x.n));const tr=ms.flatMap(mDates).reduce((o,dt)=>o+(dayData(p,dt)?p.dt[idx(dt)]:0),0);
-    return `<tr class="${c||''}"><td class="name">${lab}</td><td class="n mut">${f0(s)}</td>${cc?'':`<td class="n">${f0(sum(ms.map(m=>p.ti[m])))} <span class="mut">(${f0(sum(ms.map(m=>p.ti[m]))/sum(ms.map(m=>DAYS[m])))})</span></td><td class="n">${f0(sum(ms.map(m=>p.td[m])))} <span class="mut">(${f0(sum(ms.map(m=>p.td[m]))/sum(ms.map(m=>DAYS[m])))})</span></td>`}<td class="n"><b>${f0(t)}</b></td><td class="n">${f0(t/sum(ms.map(m=>DAYS[m])))}</td><td class="n">${n?colN(A,tr,f0(A)):'—'}</td><td class="n">${n?pc(A/tr):'<span class="mut">—</span>'}</td></tr>`};
+    return `<tr class="${c||''}"><td class="name">${lab}</td><td class="n mut">${f0(s)}</td>${cc?'':`<td class="n">${f0(sum(ms.map(m=>p.ti[m])))} <span class="mut">(${f0(sum(ms.map(m=>p.ti[m]))/sum(ms.map(m=>DAYS[m])))})</span></td><td class="n">${f0(sum(ms.map(m=>p.td[m])))} <span class="mut">(${f0(sum(ms.map(m=>p.td[m]))/sum(ms.map(m=>DAYS[m])))})</span></td>`}<td class="n"><b>${n9(t)}</b></td><td class="n">${n9(t/sum(ms.map(m=>DAYS[m])))}</td><td class="n">${n?colN(A,tr,f0(A)):'—'}</td><td class="n">${n?pc(A/tr):'<span class="mut">—</span>'}</td></tr>`};
   Q.forEach((q,i)=>{q.forEach(m=>body+=row(MON[m],[m]));body+=row('ربع '+(i+1),q,'q')});
   body+=row('السنة',[...Array(12).keys()],'tot');
-  return `<div class="tt">التارجت شهر بشهر</div><div class="scroll"><table><thead><tr><th class="name">الشهر</th><th class="n">بيع 2026</th>${cc?'':'<th class="n">تارجت ريون (في اليوم)</th><th class="n">تارجت كول سنتر (في اليوم)</th>'}<th class="n">تارجت 2027</th><th class="n">في اليوم</th><th class="n">المحقق</th><th class="n">التحقيق</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  return `<div class="tt">التارجت شهر بشهر</div><div class="scroll"><table><thead><tr><th class="name">الشهر</th><th class="n">بيع 2026</th>${cc?'':'<th class="n">تارجت ريون (في اليوم)</th><th class="n">تارجت كول سنتر (في اليوم)</th>'}<th class="n">تارجت 2027 ${H9}</th><th class="n">في اليوم ${H9}</th><th class="n">المحقق</th><th class="n">التحقيق</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 const YC=['#2F9BD0','#C98A12','#8F7BE0'];
 /* p = one pharmacy, month by month; no p = every unit, whole year. The 2026 branch targets were in-store only,
@@ -1090,25 +1093,24 @@ const INC={man:.005,shift:.01};
 function shiftCard(p,P){
   const sh=SHN[p.k],shr=SHR[p.k],c=calc(p,P),cc=p.cc||p.nocc;
   const day=P.mode==='day',L='style="border-inline-start:1px solid rgba(255,255,255,.18)"',no='<span class="mut">—</span>';
-  const p9=x=>`<span class="pc ${x>=1?'g':'r'}">${fp(x)}</span>`;
-  const tg=(T,Tr,a,k)=>`<td class="n" ${L}><b>${f0(T*k)}</b></td>${day?'':`<td class="n">${f0(T*k/c.days)}</td>`}<td class="n">${c.n&&Tr?(k===1?pc(a/Tr):p9(a/(Tr*k))):no}</td>`;
+  const tg=(T,Tr,a)=>`<td class="n" ${L}><b>${n9(T)}</b></td>${day?'':`<td class="n">${n9(T/c.days)}</td>`}<td class="n">${c.n&&Tr?pc(a/Tr):no}</td>`;
   const qtr=P.mode==='quarter',yes=(a,k)=>`<span class="pc g">${f0(a/3*k)}</span>`,wait=c.left?(c.n?'لسه':no):'لأ';
   const inc=(T,a,man)=>!qtr?'':`<td class="n" ${L}>${man?f0(T*.9/3*INC.man):no}</td><td class="n">${f0(T/3*(man?INC.man:INC.shift))}</td><td class="n">${a>=T*(man?.9:1)?yes(a,man?INC.man:INC.shift):wait}</td>`;
-  const row=(lab,T,a,ri,rd,Tr,cl)=>`<tr${cl?` class="${cl}"`:''}><td class="name">${lab}</td>${tg(T,Tr,a,1)}${tg(T,Tr,a,.9)}<td class="n" ${L}>${c.n?colN(a,Tr,f0(a)):no}</td>${cc?'':`<td class="n">${c.n?f0(ri):no}</td><td class="n">${c.n?f0(rd):no}</td>`}${inc(T,a,!!cl)}</tr>`;
+  const row=(lab,T,a,ri,rd,Tr,cl)=>`<tr${cl?` class="${cl}"`:''}><td class="name">${lab}</td>${tg(T,Tr,a)}<td class="n" ${L}>${c.n?colN(a,Tr,f0(a)):no}</td>${cc?'':`<td class="n">${c.n?f0(ri):no}</td><td class="n">${c.n?f0(rd):no}</td>`}${inc(T,a,!!cl)}</tr>`;
   let rows=[0,1,2].map(s=>row(`${SNAME[s]} <span class="mut">${fp(c.Ts[s]/c.T)}</span>`,c.Ts[s],c.r.t[s],c.r.i[s],c.r.d[s],c.Trs[s])).join('');
   rows+=row(qtr?'الإجمالي (المدير)':'الإجمالي',c.T,c.A,c.ai,c.ad,c.Tr,'tot');
-  const gh=(n,k)=>`<th colspan="${k}" style="text-align:center;border-inline-start:1px solid rgba(255,255,255,.18)">${n}</th>`,sub=n=>`<th class="n" ${L}>التارجت</th>${day?'':'<th class="n">في اليوم</th>'}<th class="n">${n}</th>`;
+  const gh=(n,k)=>`<th colspan="${k}" style="text-align:center;border-inline-start:1px solid rgba(255,255,255,.18)">${n}</th>`,sub=n=>`<th class="n" ${L}>100% ${H9}</th>${day?'':`<th class="n">في اليوم ${H9}</th>`}<th class="n">${n}</th>`;
   return `<div class="tt">تارجت كل شيفت (${esc(c.label)})</div>
-  <div class="scroll"><table id="shT"><thead><tr><th class="name" rowspan="2">الشيفت</th>${gh('تارجت 100%',day?2:3)}${gh('تارجت 90%',day?2:3)}${gh('المحقق',cc?1:3)}${qtr?gh('الإنسنتيف في الربع',3):''}</tr><tr>${sub('التحقيق')}${sub('تحقيق الـ90%')}<th class="n" ${L}>الإجمالي</th>${cc?'':'<th class="n">ريون</th><th class="n">كول سنتر</th>'}${qtr?`<th class="n" ${L}>لو حقق 90%</th><th class="n">لو حقق 100%</th><th class="n">المستحق فعلاً</th>`:''}</tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="scroll"><table id="shT"><thead><tr><th class="name" rowspan="2">الشيفت</th>${gh('التارجت',day?2:3)}${gh('المحقق',cc?1:3)}${qtr?gh('الإنسنتيف في الربع',3):''}</tr><tr>${sub('التحقيق')}<th class="n" ${L}>الإجمالي</th>${cc?'':'<th class="n">ريون</th><th class="n">كول سنتر</th>'}${qtr?`<th class="n" ${L}>لو حقق 90%</th><th class="n">لو حقق 100%</th><th class="n">المستحق فعلاً</th>`:''}</tr></thead><tbody>${rows}</tbody></table></div>
   ${qtr?'<p class="note"><b>الإنسنتيف:</b> كل شيفت 1% من متوسط بيعه الشهري في الربع لو وصل 100% من تارجته هو. المدير (سطر الإجمالي) 0.5% من متوسط بيع الصيدلية الشهري من 90%. المستحق بيظهر أول ما بيع الربع يوصل للتارجت المطلوب.</p>':''}
-  <p class="note">تحقيق الـ90% = المحقق ÷ تارجت الـ90%: أخضر من 100% يعني الشيفت وصل للـ90%، وأحمر يعني لسه.${day?'':' التحقيق محسوب على الأيام المتسجلة بس.'}</p>
+  <p class="note">الرقم بين القوسين = 90% من التارجت.${day?'':' التحقيق محسوب على الأيام المتسجلة بس.'}</p>
   <p class="note">نصيب كل شيفت من بيع ${p.shb||'يناير وأبريل ومايو ويونيو 2026'}${p.mv?`، وبعدها كل يوم عادي: ${[0,1,2].filter(s=>p.mv[s]).map(s=>`${SNAME[s]} ${p.mv[s]>0?'زاد':'نقص'} ${f0(Math.abs(p.mv[s]))}`).join('، ')}`:''}. في رمضان (8 فبراير–8 مارس) النسب بتتغير: ${[0,1,2].map(s=>`${SNAME[s]} ${fp(shr[s])}`).join('، ')}.${c.ram?' الفترة دي فيها أيام رمضان، والتارجت محسوب بنسب رمضان في أيامها.':''}</p>`;
 }
 function quarterInc(p){
   const r=Q.map((q,i)=>{const t=sum(q.map(m=>p.t[m]));const a=q.map(m=>monthAct(p,m));const A=sum(a.map(x=>x.a)),n=sum(a.map(x=>x.n)),full=n===sum(q.map(m=>DAYS[m]));const x=A/t;const avg=A/3;
    const man=x>=.9?avg*INC.man:0,Ts=[0,1,2].map(s=>sum(q.flatMap(m=>mDates(m).map(dt=>tgt(p,idx(dt)).s[s])))),shf=sum([0,1,2].map(s=>{const as=sum(a.map(z=>z.t[s]));return as>=Ts[s]?as/3*INC.shift:0}));
-   return `<tr><td class="name">ربع ${i+1}</td><td class="n">${f0(t)}</td><td class="n">${n?f0(A):'—'}</td><td class="n">${n?pc(x):'<span class="mut">—</span>'}</td><td class="n">${n?(man?f0(man):'لأ'):'—'}</td><td class="n">${n?(shf?f0(shf):'لأ'):'—'}</td></tr>`}).join('');
-  return `<div class="tt">الحافز كل ربع</div><div class="scroll"><table><thead><tr><th class="name">الربع</th><th class="n">التارجت</th><th class="n">المحقق</th><th class="n">النسبة</th><th class="n">المدير 0.5%</th><th class="n">الشيفتات 1%</th></tr></thead><tbody>${r}</tbody></table></div>
+   return `<tr><td class="name">ربع ${i+1}</td><td class="n">${n9(t)}</td><td class="n">${n?f0(A):'—'}</td><td class="n">${n?pc(x):'<span class="mut">—</span>'}</td><td class="n">${n?(man?f0(man):'لأ'):'—'}</td><td class="n">${n?(shf?f0(shf):'لأ'):'—'}</td></tr>`}).join('');
+  return `<div class="tt">الحافز كل ربع</div><div class="scroll"><table><thead><tr><th class="name">الربع</th><th class="n">التارجت ${H9}</th><th class="n">المحقق</th><th class="n">النسبة</th><th class="n">المدير 0.5%</th><th class="n">الشيفتات 1%</th></tr></thead><tbody>${r}</tbody></table></div>
   <p class="note">الحافز على متوسط بيع الشهر في الربع (بيع الربع ÷ 3): المدير من 90%، وكل شيفت لما يوصل 100% من تارجته هو (الرقم مجموع الشيفتات اللي حققت). لحد ما الربع يخلص الرقم ده على اللي اتسجل بس.</p>`;
 }
 function splitCard(p){
@@ -1248,6 +1250,7 @@ const view=$id('view');
 let downAt=0;
 view.addEventListener('pointerdown',e=>{selAt=e.target.closest('select')?Date.now():0;downAt=e.target.closest('select,button,label')?Date.now():0});
 view.addEventListener('change',()=>{selAt=0},true);
+view.addEventListener('focusout',e=>{const el=e.target;if(el.dataset&&el.dataset.w!=null&&TYPEW[el.id]&&!el.value.trim()){delete TYPEW[el.id];later()}});// left empty: back to the list
 view.addEventListener('change',e=>{const el=e.target;if(el.dataset.x==null||num(el.value))return;const p=unit(),e0=Store.day(p.k,el.dataset.date)||{};['r','w'].forEach(f=>{if(e0[f+el.dataset.x]!=null)Store.setDay(p.k,el.dataset.date,f+el.dataset.x,null)});later()});
 view.addEventListener('click',e=>{const b=e.target.closest('[data-adv],[data-adx]');if(!b)return;const p=unit(),k=p.k,A=adOf(k),m=Store.ui().em??period().m;
   if(b.dataset.adx){if(A.x!==b.dataset.adx)A.x=b.dataset.adx;else{const[dt,f]=A.x.split('|');A.x='';Store.setDay(k,dt,f,null)}clearTimeout(tm);render();return}
@@ -1260,7 +1263,8 @@ view.addEventListener('input',e=>{
   const el=e.target,p=unit();if(!p||!me())return;
   if(el.dataset.ad){const A=adOf(p.k);A[el.dataset.ad]=el.value;if(A.msg){A.msg='';$id('ad-m').textContent=''}if(el.dataset.ad==='t'){clearTimeout(tm);render('ad-t')}return}
   if(el.dataset.md){setDebt(p.k,Store.ui().em??period().m,el.dataset.md,el.dataset.n,num(el.value));later();return}
-  if(el.dataset.w!=null){const s=el.dataset.w,v=el.value.trim(),q=el.tagName==='SELECT'?v:v&&'|'+v;Store.setDay(p.k,el.dataset.date,'w'+s,q||null);el.classList.toggle('need',!v);later();return}
+  if(el.dataset.w!=null&&el.value==='__'){const{date,w:s}=el.dataset,box=el.parentNode;TYPEW[el.id]=1;selAt=0;Store.setDay(p.k,date,'w'+s,null);box.innerHTML=whoCell(p.k,date,s,Store.day(p.k,date)||{});box.firstChild.focus();return}
+  if(el.dataset.w!=null){const s=el.dataset.w,v=el.tagName==='SELECT'?el.value:el.value.replace(/\|/g,' ').replace(/\s+/g,' ').trim(),hit=el.tagName==='SELECT'?null:crew(p.k).find(z=>z.n===v),q=el.tagName==='SELECT'?v:v&&(hit?hit.id:'')+'|'+v;Store.setDay(p.k,el.dataset.date,'w'+s,q||null);el.classList.toggle('need',!v);later();return}
   if(el.dataset.x!=null||el.dataset.r!=null){
     const date=el.dataset.date,s=el.dataset.x??el.dataset.r;
     if(el.dataset.r!=null)Store.setDay(p.k,date,'r'+s,el.value||null);
