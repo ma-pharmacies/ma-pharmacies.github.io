@@ -1,0 +1,1 @@
+{"name": "حضور صيدليات محمد وعبدالرحمن", "short_name": "حضور", "lang": "ar", "dir": "rtl", "start_url": "./att.html", "scope": "./att.html", "display": "standalone", "background_color": "#EEF4F4", "theme_color": "#087A80", "icons": [{"src": "att-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "att-512.png", "sizes": "512x512", "type": "image/png"}]}

@@ -1,0 +1,30 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#087A80"><title>شاشة الحضور</title>
+<link rel="icon" href="att-192.png"><link rel="apple-touch-icon" href="att-192.png">
+<style>*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100dvh;background:#EEF4F4;color:#12303A;font:17px/1.6 "IBM Plex Sans Arabic",Cairo,system-ui,"Segoe UI",Tahoma,sans-serif;-webkit-text-size-adjust:100%}
+.w{max-width:460px;margin:0 auto;padding:max(22px,env(safe-area-inset-top)) 18px 32px}
+h1{margin:0;font-size:21px;color:#087A80}.s{color:#5B7072;font-size:14.5px;margin:2px 0 18px}
+.c{background:#fff;border:1px solid #DCEAEA;border-radius:18px;padding:20px;margin-bottom:14px}
+.c h2{margin:0 0 6px;font-size:19px}.c p{margin:0 0 12px;color:#4A6266;font-size:15.5px}
+label{display:block;font-size:14.5px;color:#4A6266;margin-bottom:12px}
+input,select{display:block;width:100%;height:50px;margin-top:4px;border:1px solid #CFE0E0;border-radius:12px;background:#F4F9F9;padding:0 14px;font:inherit;font-size:17px;color:inherit}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;width:100%;min-height:54px;padding:10px 16px;background:#087A80;color:#fff;font-weight:700}
+button:disabled{opacity:.55}button.l{background:none;color:#087A80;min-height:44px;font-weight:600;font-size:15.5px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #6FC3C6;outline-offset:2px}
+.big{min-height:96px;font-size:25px;border-radius:20px}.big.out{background:#9A4B12}
+.pin{font-size:46px;font-weight:800;letter-spacing:8px;text-align:center;direction:ltr;color:#087A80;margin:6px 0}
+.m{min-height:24px;font-size:15.5px;margin:10px 0 0}.m.e{color:#B3321F}.m.k{color:#0B7A3B}
+.ok{text-align:center}.ok b{display:block;font-size:52px;line-height:1.2;color:#0B7A3B;direction:ltr}.ok.out b{color:#9A4B12}
+ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid #E6EFEF}li:first-child{border:0}
+#cam{position:fixed;inset:0;background:#000;color:#fff;z-index:9;display:flex;flex-direction:column}
+#cam .v{position:relative;flex:1;overflow:hidden}#cam video{width:100%;height:100%;object-fit:cover}
+#cam .f{position:absolute;inset:0;margin:auto;width:min(68vw,300px);aspect-ratio:1;border:4px solid #fff;border-radius:24px;box-shadow:0 0 0 2000px rgba(0,0,0,.4)}
+#cam .b{padding:16px 18px max(20px,env(safe-area-inset-bottom));text-align:center}#cam .b p{margin:0 0 10px}#cam button{background:#fff;color:#12303A}
+</style><style>.w{max-width:560px;text-align:center}form{text-align:start}#code svg{display:block;width:min(86vw,62vh,460px);height:auto;margin:0 auto;border-radius:16px}.bb{height:8px;border-radius:6px;background:#DCEAEA;overflow:hidden;margin:14px auto 0;max-width:460px}.bb i{display:block;height:100%;background:#087A80}#ck{font-size:34px;font-weight:800;color:#087A80}</style></head><body><main class="w"><h1 id="bn">شاشة الحضور</h1><p class="s">صيدليات محمد وعبدالرحمن</p>
+<div class="c" id="load"><p style="margin:0">جاري التحميل…</p></div>
+<form class="c" id="form" hidden><h2>فعّل الشاشة للفرع</h2><p>اعمل الخطوة دي مرة واحدة على الجهاز اللي هيفضل في الفرع.</p><label>الفرع<select id="fb"></select></label><button id="fs">ابعت طلب تفعيل</button><p class="m e" id="fm" role="alert"></p></form>
+<div class="c" id="wait" hidden><h2>مستنية الموافقة</h2><p>وافق عليها من المبيعات، في "إدارة الصيدلية"، ورقم الطلب:</p><div class="pin" id="pin"></div></div>
+<div class="c" id="off" hidden><h2>الشاشة دي متوقفة</h2><button id="again">ابعت طلب جديد</button></div>
+<div class="c" id="err" hidden><p id="et"></p><button id="retry">جرّب تاني</button></div>
+<div class="c" id="qr" hidden><div id="ck"></div><div id="dead" hidden><p style="margin:30px 0">مفيش نت، فالكود واقف. هيرجع لوحده أول ما النت يرجع.</p></div><div id="code"></div><div class="bb"><i id="bar"></i></div><p style="margin:12px 0 0">افتح برنامج الحضور ودوس "تسجيل" وصوّر الكود</p></div></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script>window.ATT_CFG={apiKey:"AIzaSyDwULEPd94Dw-CjHIBSR6LaeP6L46N0YFA",authDomain:"ma-pharmacies.firebaseapp.com",projectId:"ma-pharmacies",storageBucket:"ma-pharmacies.firebasestorage.app",messagingSenderId:"451547831211",appId:"1:451547831211:web:ecd80f2fa276d9da89d0ee"}</script><script src="qrgen.js"></script><script src="scr.js?v=50"></script></body></html>

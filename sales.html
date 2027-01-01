@@ -536,7 +536,7 @@ td input.tm{width:128px;font-size:15px;color-scheme:dark}
 .wr{white-space:normal;min-width:150px}[hidden]{display:none!important}
 </style><div id="tgroot" lang="ar" dir="rtl"><section class="screen"><div class="crumb">إدارة الصيدلية</div><div class="sub">بلان الأسبوع، والخصومات، والساعات الزيادة.</div>
 <div class="ctl" id="ctl"></div><p class="note" id="ld" role="status" style="margin:0 0 10px"></p>
-<div class="t" id="plan" style="margin-bottom:12px"></div><div class="t" id="form" style="margin-bottom:12px"></div><div class="grid" id="hr" style="margin-bottom:12px"></div><div class="t" id="team" style="margin-bottom:12px"></div><div class="t" id="day" hidden></div></section></div></template>
+<div class="t" id="plan" style="margin-bottom:12px"></div><div class="t" id="att" style="margin-bottom:12px" hidden></div><div class="t" id="form" style="margin-bottom:12px"></div><div class="grid" id="hr" style="margin-bottom:12px"></div><div class="t" id="team" style="margin-bottom:12px"></div><div class="t" id="day" hidden></div></section></div></template>
 <script>
 /* pharmacy administration: the weekly shift plan, extra hours and deductions. Its own shadow root, like the target page */
 window.AdmApp=function(host,MA){
@@ -673,7 +673,11 @@ const byNo=v=>{const n=num(v);if(!(n>0))return null;const own=active().find(p=>p
 const busy=()=>root.activeElement?.dataset?.cd!=null&&!!root.activeElement.value||root.activeElement?.matches?.('#plan select')||Date.now()-selAt<15000;
 // the accountant's daily closings, at the bottom of the page
 function dayBox(){const n=$('day'),h=MA.daily?MA.daily(K,M):'',s=n.querySelector('.scroll'),y=s?s.scrollTop:0,x=s?s.scrollLeft:0;n.hidden=!h;if(n.dataset.h===K+M&&n._h===h)return;const same=n.dataset.h===K+M;n._h=h;n.dataset.h=K+M;n.innerHTML=h;const t=n.querySelector('.scroll');if(t&&same){t.scrollTop=y;t.scrollLeft=x}}
-function draw(force){dayBox();if(force)selAt=0;const an=root.activeElement?.dataset?.cd!=null&&root.activeElement.id,sc=root.querySelector('.gr')?.parentNode.scrollLeft;
+let AT=null;const att=()=>{if(!CAN)return;try{if(!AT){if(!window.AttBox){if(AT===null&&!window.AttLoad){window.AttLoad=1;const s=document.createElement('script');s.src='att-admin.js?v=50';s.onload=()=>att();document.head.appendChild(s)}return}
+  AT=AttBox({el:$('att'),root,S,ADM,esc,me,k:()=>K,name:()=>stamp().bn,branch:()=>(PH.find(p=>p[0]===K)||['',K])[1],staff:()=>active().sort((a,b)=>(a.no||1e9)-(b.no||1e9)),person:id=>person(id),
+    plan:w=>Object.fromEntries(Object.keys((PLAN[w]||{}).c||{}).map(e=>[e,DOW.flatMap((_,d)=>spans(w,e,d).reduce((L,[a,b])=>{const z=L[L.length-1];if(z&&a<=z[1])z[1]=Math.max(z[1],b);else L.push([a,b]);return L},[]).map(([a,b])=>[d,a,b]))]).filter(x=>x[1].length)),
+    leave:w=>Object.keys((PLAN[w]||{}).c||{}).flatMap(e=>DOW.map((_,d)=>d).filter(d=>slot(w,e,d,3)).map(d=>[e,d]))})}AT.draw()}catch(e){console.warn('attendance',e);const n=$('att');if(n)n.hidden=true}};
+function draw(force){dayBox();att();if(force)selAt=0;const an=root.activeElement?.dataset?.cd!=null&&root.activeElement.id,sc=root.querySelector('.gr')?.parentNode.scrollLeft;
   $('ld').textContent='';if(!force&&busy())late=true;else{late=false;$('plan').innerHTML=planBox();{const g=root.querySelector('.gr');if(g&&sc)g.parentNode.scrollLeft=sc}if(an)$(an)?.focus({preventScroll:true})}
   if(CAN){const a=$('fe'),keep=a&&['fe','fd','fv','fg','fh','fw'].map(i=>[i,$(i)&&$(i).value]);if(!$('form').contains(root.activeElement)){$('form').innerHTML=formBox();if(keep&&!FX)keep.forEach(([i,v])=>{if($(i)&&v!=null&&(i!=='fd'||v.slice(5,7)===pad(M+1)))$(i).value=v});if($('fgw'))$('fgw').hidden=$('fv').value!=='g'}
     $('hr').innerHTML=shortBox()+hrBox();if(!$('team').contains(root.activeElement)||root.activeElement.tagName==='BUTTON')$('team').innerHTML=staffBox()}
