@@ -324,7 +324,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=51';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=52';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
@@ -460,7 +460,7 @@ let DIAG={};
 const DC=(()=>{let d=null;const open=()=>d||(d=new Promise((ok,no)=>{const q=indexedDB.open('ma-days',1);q.onupgradeneeded=()=>q.result.createObjectStore('b');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);q.onblocked=()=>no('blocked');}));
   const run=async(m,f)=>{const t=(await withTimeout(open(),4000)).transaction('b',m),q=f(t.objectStore('b'));return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error);});};
   return{get:k=>run('readonly',s=>s.get(k)),set:(k,v)=>run('readwrite',s=>s.put(v,k)),clear:()=>run('readwrite',s=>s.clear())};})();
-const DAYC={v:1,age:14*864e5,margin:864e5},dayUser=()=>{try{return String(FB.USER.email()||'')}catch(e){return''}};
+const DAYC={v:1,age:14*864e5,margin:6*36e5},dayUser=()=>{try{return String(FB.USER.email()||'')}catch(e){return''}};
 async function fullDays(id,from){const m={},qs=[],stop=addDays(today(),40);let start=from,part=0;
   while(start<=stop){const end=addDays(start,10);qs.push(withTimeout(brRef(id).collection('days').where('date','>=',start).where('date','<',end).limit(1000).get(),30000));start=end;}
   (await Promise.all(qs)).forEach(r=>{if(r.metadata?.fromCache)part++;r.docs.forEach(d=>{m[d.id]=d.data();});});return{m,part};}
