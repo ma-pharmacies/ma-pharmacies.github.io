@@ -324,7 +324,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=52';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=53';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
@@ -460,20 +460,20 @@ let DIAG={};
 const DC=(()=>{let d=null;const open=()=>d||(d=new Promise((ok,no)=>{const q=indexedDB.open('ma-days',1);q.onupgradeneeded=()=>q.result.createObjectStore('b');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);q.onblocked=()=>no('blocked');}));
   const run=async(m,f)=>{const t=(await withTimeout(open(),4000)).transaction('b',m),q=f(t.objectStore('b'));return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error);});};
   return{get:k=>run('readonly',s=>s.get(k)),set:(k,v)=>run('readwrite',s=>s.put(v,k)),clear:()=>run('readwrite',s=>s.clear())};})();
-const DAYC={v:1,age:14*864e5,margin:6*36e5},dayUser=()=>{try{return String(FB.USER.email()||'')}catch(e){return''}};
+const DAYC={v:2,age:14*864e5,margin:6*36e5},dayUser=()=>{try{return String(FB.USER.email()||'')}catch(e){return''}};
 async function fullDays(id,from){const m={},qs=[],stop=addDays(today(),40);let start=from,part=0;
   while(start<=stop){const end=addDays(start,10);qs.push(withTimeout(brRef(id).collection('days').where('date','>=',start).where('date','<',end).limit(1000).get(),30000));start=end;}
   (await Promise.all(qs)).forEach(r=>{if(r.metadata?.fromCache)part++;r.docs.forEach(d=>{m[d.id]=d.data();});});return{m,part};}
 // all the day records of a branch from a date on; lastDay (from the branch record) is a free check that nothing recent is missing
-async function daysOf(id,from,lastDay,own){const u=dayUser();let c=null,part=0;
+async function daysOf(id,from,lastDay,own){const u=dayUser(),t0=Date.now();let c=null,part=0;
   try{c=await withTimeout(DC.get(id),4000);if(c&&c.u!==u){DC.clear().catch(()=>{});c=null;}if(c&&(c.v!==DAYC.v||c.from>from||!(Date.now()-c.full<DAYC.age)||c.full>Date.now()+36e5))c=null;
     if(c){const q=await withTimeout(brRef(id).collection('days').where('at','>',c.sync-DAYC.margin).get(),30000);if(q.metadata?.fromCache)throw 0;
       const L=q.docs.map(d=>[d.id,d.data()]).sort((a,b)=>(a[1].at||0)-(b[1].at||0));
-      L.forEach(([k,x])=>{if(x.gone){if(c.docs[x.gone]&&(c.docs[x.gone].at||0)<=x.at)delete c.docs[x.gone];}else if(x.date)c.docs[k]=x;c.sync=Math.max(c.sync,Math.min(x.at||0,Date.now()));});
+      L.forEach(([k,x])=>{if(x.gone){if(c.docs[x.gone]&&(c.docs[x.gone].at||0)<=x.at)delete c.docs[x.gone];}else if(x.date)c.docs[k]=x;});
       const nh=Object.values(c.docs).filter(x=>!x.h).map(x=>x.date).sort().pop()||null;
-      if(own||(lastDay||null)!==nh){const w=addDays(today(),own&&(lastDay||null)===nh?-7:-20),g=await withTimeout(brRef(id).collection('days').where('date','>=',w).get(),30000);if(g.metadata?.fromCache)throw 0;Object.keys(c.docs).forEach(k=>{if(c.docs[k].date>=w)delete c.docs[k];});g.docs.forEach(d=>{c.docs[d.id]=d.data();});}}
+      if(own||(lastDay||null)!==nh){const w=addDays(today(),own&&(lastDay||null)===nh?-7:-20),g=await withTimeout(brRef(id).collection('days').where('date','>=',w).get(),30000);if(g.metadata?.fromCache)throw 0;Object.keys(c.docs).forEach(k=>{if(c.docs[k].date>=w)delete c.docs[k];});g.docs.forEach(d=>{c.docs[d.id]=d.data();});}c.sync=t0;}
   }catch(e){c=null;}
-  if(!c){const f=await fullDays(id,from);part=f.part;const now=Date.now();c={v:DAYC.v,u,from,full:now,sync:Math.min(now,Object.values(f.m).reduce((a,x)=>Math.max(a,x.at||0),0)),docs:f.m};}
+  if(!c){const f=await fullDays(id,from);part=f.part;c={v:DAYC.v,u,from,full:t0,sync:t0,docs:f.m};}
   if(!part&&u){const old=addDays(today(),-200);Object.keys(c.docs).forEach(k=>{if(c.docs[k].date<old)delete c.docs[k];});DC.set(id,c).catch(()=>{});}
   const out=Object.entries(c.docs).filter(([,x])=>x.date>=from).sort((a,b)=>a[1].date<b[1].date?1:a[1].date>b[1].date?-1:a[0]<b[0]?-1:1).map(([k,x])=>({id:k,data:()=>x}));return{docs:out,part};}
 async function loadDays(id){const{docs:out,part}=await daysOf(id,addDays(today(),-190),B&&B.id===id?B.lastDay:null,true);
