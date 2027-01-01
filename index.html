@@ -324,7 +324,7 @@ function openApp(a,sub,back){const s=document.getElementById('sales'),c=document
   document.querySelector('.brand h1').firstChild.textContent=a==='set'?'الإعدادات':'مشتريات الصيدليات';
   document.querySelectorAll('#sw button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-pressed',b.dataset.a===a);});
   document.querySelectorAll('#setNav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SUB));
-  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=50';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
+  if(on&&!s.firstChild){const f=document.createElement('iframe');f.src='sales.html?v=51';f.title='المبيعات والتارجت';s.appendChild(f);}else if(on){const w=s.firstChild.contentWindow;if(w.setMode)w.setMode(FB.S.mode);}
   if(on)scrollTo(0,0);s.style.top=a==='set'?document.querySelector('.top').getBoundingClientRect().bottom+'px':'';
   s.hidden=!on;c.toggle('s-on',on);if(a==='set'&&SUB!=='data'||a==='buy')window.BUY&&BUY.go(a==='buy'?'':SUB);
   // the browser's (and the phone's) Back button moves between the sections
@@ -455,11 +455,28 @@ function calc(it,R){R=itR(it,R);const fx=FIX.get(it.code);const f=fx!=null?{c:it
 /* ---------- db helpers ---------- */
 // the sales history is read month by month (last ~6 months), so no single read is too large
 let DIAG={};
-async function loadDays(id){const out=[],seen=new Set();let start=addDays(today(),-190);const stop=addDays(today(),40);const qs=[];
-  while(start<=stop){const end=addDays(start,10);
-    qs.push(withTimeout(brRef(id).collection('days').where('date','>=',start).where('date','<',end).limit(1000).get(),30000));start=end;}
-  const rs=await Promise.all(qs);let part=0;rs.forEach(r=>{if(r.metadata?.fromCache)part++;});rs.forEach(r=>r.docs.forEach(d=>{if(!seen.has(d.id)){seen.add(d.id);out.push(d);}}));
-  out.sort((a,b)=>(b.data().date||'').localeCompare(a.data().date||''));
+// ---- sales days are kept on this device (IndexedDB) and only what changed since the last visit is read from the server ----
+// The server stays the source: any doubt (no storage, another user, an error, 14 days old) means a full read, exactly as before
+const DC=(()=>{let d=null;const open=()=>d||(d=new Promise((ok,no)=>{const q=indexedDB.open('ma-days',1);q.onupgradeneeded=()=>q.result.createObjectStore('b');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);q.onblocked=()=>no('blocked');}));
+  const run=async(m,f)=>{const t=(await withTimeout(open(),4000)).transaction('b',m),q=f(t.objectStore('b'));return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error);});};
+  return{get:k=>run('readonly',s=>s.get(k)),set:(k,v)=>run('readwrite',s=>s.put(v,k)),clear:()=>run('readwrite',s=>s.clear())};})();
+const DAYC={v:1,age:14*864e5,margin:864e5},dayUser=()=>{try{return String(FB.USER.email()||'')}catch(e){return''}};
+async function fullDays(id,from){const m={},qs=[],stop=addDays(today(),40);let start=from,part=0;
+  while(start<=stop){const end=addDays(start,10);qs.push(withTimeout(brRef(id).collection('days').where('date','>=',start).where('date','<',end).limit(1000).get(),30000));start=end;}
+  (await Promise.all(qs)).forEach(r=>{if(r.metadata?.fromCache)part++;r.docs.forEach(d=>{m[d.id]=d.data();});});return{m,part};}
+// all the day records of a branch from a date on; lastDay (from the branch record) is a free check that nothing recent is missing
+async function daysOf(id,from,lastDay,own){const u=dayUser();let c=null,part=0;
+  try{c=await withTimeout(DC.get(id),4000);if(c&&c.u!==u){DC.clear().catch(()=>{});c=null;}if(c&&(c.v!==DAYC.v||c.from>from||!(Date.now()-c.full<DAYC.age)||c.full>Date.now()+36e5))c=null;
+    if(c){const q=await withTimeout(brRef(id).collection('days').where('at','>',c.sync-DAYC.margin).get(),30000);if(q.metadata?.fromCache)throw 0;
+      const L=q.docs.map(d=>[d.id,d.data()]).sort((a,b)=>(a[1].at||0)-(b[1].at||0));
+      L.forEach(([k,x])=>{if(x.gone){if(c.docs[x.gone]&&(c.docs[x.gone].at||0)<=x.at)delete c.docs[x.gone];}else if(x.date)c.docs[k]=x;c.sync=Math.max(c.sync,Math.min(x.at||0,Date.now()));});
+      const nh=Object.values(c.docs).filter(x=>!x.h).map(x=>x.date).sort().pop()||null;
+      if(own||(lastDay||null)!==nh){const w=addDays(today(),own&&(lastDay||null)===nh?-7:-20),g=await withTimeout(brRef(id).collection('days').where('date','>=',w).get(),30000);if(g.metadata?.fromCache)throw 0;Object.keys(c.docs).forEach(k=>{if(c.docs[k].date>=w)delete c.docs[k];});g.docs.forEach(d=>{c.docs[d.id]=d.data();});}}
+  }catch(e){c=null;}
+  if(!c){const f=await fullDays(id,from);part=f.part;const now=Date.now();c={v:DAYC.v,u,from,full:now,sync:Math.min(now,Object.values(f.m).reduce((a,x)=>Math.max(a,x.at||0),0)),docs:f.m};}
+  if(!part&&u){const old=addDays(today(),-200);Object.keys(c.docs).forEach(k=>{if(c.docs[k].date<old)delete c.docs[k];});DC.set(id,c).catch(()=>{});}
+  const out=Object.entries(c.docs).filter(([,x])=>x.date>=from).sort((a,b)=>a[1].date<b[1].date?1:a[1].date>b[1].date?-1:a[0]<b[0]?-1:1).map(([k,x])=>({id:k,data:()=>x}));return{docs:out,part};}
+async function loadDays(id){const{docs:out,part}=await daysOf(id,addDays(today(),-190),B&&B.id===id?B.lastDay:null,true);
   const dm={med:new Set(),cos:new Set()};out.forEach(d=>{const x=d.data();if(dm[x.dept])dm[x.dept].add(x.date);});
   DIAG={part,docs:out.length,med:dm.med.size,cos:dm.cos.size,from:out.length?out[out.length-1].data().date:null,to:out[0]?.data().date||null};
   return{docs:out};}
@@ -476,6 +493,7 @@ async function loadBranch(id){
   setStatus('جاري تحميل بيانات الفرع…');
   const bs=await withTimeout(brRef(id).get());if(!bs.exists){setStatus('الفرع مش موجود','err');return;}B={id,...bs.data()};
   const [ii,bb,dd,b0]=await Promise.all([withTimeout(brRef(id).collection('items').get()),withTimeout(brRef(id).collection('bal').get()),loadDays(id),withTimeout(brRef(id).collection('bal0').get()).catch(()=>null)]);
+  B0Q={id,q:b0};
   ii.docs.forEach(d=>(d.data().rows||[]).forEach(r=>ITEMS.set(r[0],{code:r[0],name:r[1],dept:r[2],avg:r[3]||0,sold:r[4]||0,cost:r[5]||0,price:r[6]||0,isNew:!!r[7],T:r[8]??null,C:r[9]||null,G:r[10]||0})));
   DAYS=dd.docs.map(d=>{const x=d.data(),rs=x.rows||[];return{date:x.date,dept:x.dept||'all',h:!!x.h,at:x.at||0,u:x.u||null,m:new Map(rs.map(r=>[r[0],r[1]])),inv:new Map(rs.filter(r=>Array.isArray(r[2])).map(r=>[r[0],r[2]])),bal:x.b?new Map(x.b.map(r=>[r[0],r[1]])):null};});STC={};
   FIX=new Map((B.fix||[]).map(x=>[x[0],+x[1]]));
@@ -529,7 +547,7 @@ async function readOut(id,from){try{const q=await withTimeout(brRef(id).collecti
 function applyOut(L,bal,seen,sg){L.forEach(x=>{const c=bal.has(x.code)||ITEMS.has(x.code)?x.code:bal.has(+x.code)||ITEMS.has(+x.code)?+x.code:x.code;if(x.date>=seen(c))bal.set(c,+((bal.get(c)||0)+sg*x.q).toFixed(3));});}
 async function loadOthers(id){OTHK=id;OTH=[];OTHSKIP=[];TROUT={n:0,cost:0};const out=[];const ms=today().slice(0,8)+'01';for(const b of BR.filter(b=>b.id!==id)){try{
     try{const cq=await brRef(b.id).collection('checks').where('date','>=',ms).get();cq.docs.forEach(d=>Object.entries(d.data().c||{}).forEach(([c,v])=>{if(v.tr===id){TROUT.n++;TROUT.cost+=(v.q||0)*((itemOf(c)||{}).cost||0);}}));}catch(e){}
-    const [ii,bb,bd,dq,b0]=await Promise.all([brRef(b.id).collection('items').get(),brRef(b.id).collection('bal').get(),brRef(b.id).get(),brRef(b.id).collection('days').where('date','>=',addDays(today(),-46)).get().catch(()=>null),brRef(b.id).collection('bal0').get().catch(()=>null)]);const x=bd.data()||{};
+    const bd=await brRef(b.id).get(),x=bd.data()||{};const [ii,dq,b0]=await Promise.all([brRef(b.id).collection('items').get(),daysOf(b.id,addDays(today(),-46),x.lastDay,false).catch(()=>null),brRef(b.id).collection('bal0').get().catch(()=>null)]);const bb=b0&&b0.size&&dq&&(x.refAt||x.setupAt||'')>=addDays(today(),-45)?{docs:[]}:await brRef(b.id).collection('bal').get();
     const odays=dq?dq.docs.map(d=>{const y=d.data();return{date:y.date,h:!!y.h,at:y.at||0,bal:y.b?new Map(y.b.map(r=>[r[0],r[1]])):null};}):null;
     // a store whose sales history isn't set up yet can't tell stagnant from selling stock, so it isn't used as a source
     if(!x.setupAt&&!x.refAt){OTHSKIP.push(b.name);continue;}
@@ -746,7 +764,7 @@ function renderUpList(){const card=$('uListCard');card.hidden=!CANDEL;if(!CANDEL
   $('uList').innerHTML='<thead><tr><th>التاريخ</th><th>القسم</th><th class="n">أصناف اتباعت</th><th class="n">إجمالي البيع</th><th></th></tr></thead><tbody>'+(L.map(d=>{const id=d.date+'_'+d.dept;let n=0;d.m.forEach(v=>n+=v);return`<tr><td>${esc(d.date)}</td><td>${DEPT[d.dept]||'الاتنين'}</td><td class="n">${nf0.format(d.m.size)}</td><td class="n">${nf0.format(n)}</td><td><button class="btn sec" data-del="${esc(id)}" style="height:32px">${DELARM===id?'متأكد؟ اضغط تاني':'امسح'}</button></td></tr>`;}).join('')||'<tr><td colspan="5" class="empty">لسه مفيش شيتات يومية</td></tr>')+'</tbody>';
   $('uList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;if(DELARM!==id){DELARM=id;renderUpList();return;}DELARM=null;delSheet(id);});}
 async function delSheet(id){const m=$('uListMsg');m.className='msg';m.textContent='جاري المسح…';
-  try{await brRef(B.id).collection('days').doc(id).delete();
+  try{await brRef(B.id).collection('days').doc(id).delete();await brRef(B.id).collection('days').doc('_del_'+id).set({gone:id,at:Date.now()}).catch(()=>{});
     const rest=DAYS.filter(d=>!d.h&&(d.date+'_'+d.dept)!==id).sort((a,b)=>a.date.localeCompare(b.date));
     let b0={size:0,docs:[]};try{b0=await withTimeout(brRef(B.id).collection('bal0').get());}catch(e){}let note='';
     if(b0.size){const nb=baseBal(b0,b0,rest,B.refAt||B.setupAt||'',B.refTs);
@@ -774,9 +792,9 @@ function remind(){const el=$('remind');const ref=B?(B.refAt||B.setupAt):null;
   el.hidden=false;el.innerHTML=`📦 بدأ شهر جديد: ارفع مخزون ${esc(B.name)} أول الشهر عشان الرقم المرجعي يتحدّث (آخر تحديث ${esc(ref)}). <button class="btn" id="remGo" style="margin-inline-start:8px">روح للإعداد</button>`;
   $('remGo').onclick=()=>{FB.open('set','setup');};}
 // two figures always on top for the admin: stock at the public price, and orders made this month at the public price
-let MON={key:'',days:{},busy:false};
+let MON={key:'',days:{},busy:false},B0Q={};
 const pPrice=c=>{const it=ITEMS.get(c)||ITEMS.get(+c)||ITEMS.get(String(c));return it?(it.price||0):0;};
-async function loadMonth(key,id,ms){MON={key,days:{},busy:true,b0:null};try{const b=await withTimeout(brRef(id).collection('bal0').get(),30000);if(MON.key!==key)return;const m=new Map();b.docs.forEach(d=>(d.data().rows||[]).forEach(r=>m.set(r[0],r[1])));MON.b0=m;}catch(e){}try{const q=await withTimeout(brRef(id).collection('checks').where('date','>=',[ms,B&&B.id===id&&(B.refAt||B.setupAt)||ms,...(B&&B.id===id&&B.force||[]).map(x=>x[1]||ms)].sort()[0]).get(),30000);if(MON.key!==key)return;q.docs.forEach(d=>{const x=d.data();MON.days[x.date||d.id]=x.c||{};});}catch(e){}MON.busy=false;if(MON.key===key)render();}
+async function loadMonth(key,id,ms){MON={key,days:{},busy:true,b0:null};try{const b=B0Q.id===id&&B0Q.q?B0Q.q:await withTimeout(brRef(id).collection('bal0').get(),30000);if(MON.key!==key)return;const m=new Map();b.docs.forEach(d=>(d.data().rows||[]).forEach(r=>m.set(r[0],r[1])));MON.b0=m;}catch(e){}try{const q=await withTimeout(brRef(id).collection('checks').where('date','>=',[ms,B&&B.id===id&&(B.refAt||B.setupAt)||ms,...(B&&B.id===id&&B.force||[]).map(x=>x[1]||ms)].sort()[0]).get(),30000);if(MON.key!==key)return;q.docs.forEach(d=>{const x=d.data();MON.days[x.date||d.id]=x.c||{};});}catch(e){}MON.busy=false;if(MON.key===key)render();}
 // work notes for the admin: orders worth more than the sales, daily sheets not uploaded, stock change since the start of the month
 function renderNotes(st,days,ms){const box=$('notes');if(!FULL&&!MAN||!B||!ITEMS.size||MON.busy){box.hidden=true;return;}box.hidden=false;const N=[];const f=n=>nf0.format(Math.round(n));
   const ref=B.refAt||B.setupAt||ms,from=ref>ms?ref:ms;
